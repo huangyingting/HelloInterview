@@ -35,7 +35,7 @@ export interface Rubric {
 const quantity = /\b\d+(?:[.,]\d+)?\s*(?:k|m|b|million|billion|thousand|qps|rps|tps|ms|seconds?|gb|tb|pb|mb|requests?|users?|writes?|reads?)\b/i;
 const structure: RubricSignal = { id: 'signposting', label: 'Signposts the structure of the answer', terms: ['first', 'second', 'then', 'next', 'finally', 'to start', 'i will start', "i'll start", 'let me start', 'step one'] };
 const assumptions: RubricSignal = { id: 'explicit-assumptions', label: 'States assumptions explicitly', terms: ['i assume', 'assuming', 'my assumption', 'i am assuming', "i'm assuming", 'we assume'] };
-const summary: RubricSignal = { id: 'summary', label: 'Summarises decisions', terms: ['to summarize', 'to summarise', 'in summary', 'to recap', 'recap', 'overall', 'in short'] };
+const summary: RubricSignal = { id: 'summary', label: 'Summarizes decisions', terms: ['to summarize', 'to summarise', 'in summary', 'to recap', 'recap', 'overall', 'in short'] };
 const checkIns: RubricSignal = { id: 'check-ins', label: 'Checks in at decision points', terms: ['does that', 'would you like', 'shall i', 'should i go deeper', 'happy to go deeper', 'let me know', 'if we have time', 'want me to'] };
 
 const designCommunication: RubricDimension = {
@@ -48,11 +48,11 @@ const designCommunication: RubricDimension = {
     Junior: 'Explains reasoning in an order the interviewer can follow.',
     'Mid-level': 'Structures the answer and states the assumptions it relies on.',
     Senior: 'Signposts structure, states assumptions and keeps decisions visible.',
-    Staff: 'Leads the conversation: signposts, checks in at decision points and summarises trade-offs.',
-    Manager: 'Leads the conversation, checks alignment and summarises decisions for the audience.',
+    Staff: 'Leads the conversation: signposts, checks in at decision points and summarizes trade-offs.',
+    Manager: 'Leads the conversation, checks alignment and summarizes decisions for the audience.',
   },
   failure: 'Thinks in an unordered stream, so the interviewer cannot follow or steer the discussion.',
-  probe: 'Summarise your approach in three sentences, name the assumptions it depends on, and tell me where you would go deeper.',
+  probe: 'Summarize your approach in three sentences, name the assumptions it depends on, and tell me where you would go deeper.',
   remediation: [{ lesson: 'system-design/introduction', quiz: 'requirements' }, { lesson: 'code/introduction', quiz: 'arrays-hashing' }],
 };
 
@@ -76,7 +76,7 @@ export const rubrics: Rubric[] = [
         expectations: {
           Junior: 'States the main functional requirements and asks at least one clarifying question.',
           'Mid-level': 'Separates functional from non-functional requirements and names the key constraint.',
-          Senior: 'Drives scope, quantifies scale and prioritises the requirements that shape the design.',
+          Senior: 'Drives scope, quantifies scale and prioritizes the requirements that shape the design.',
           Staff: 'Frames requirements around risk, quantifies scale and identifies the constraint that dominates the architecture.',
           Manager: 'Clarifies goals, constraints and success criteria, and agrees scope before designing.',
         },
@@ -141,7 +141,7 @@ export const rubrics: Rubric[] = [
       {
         id: 'navigation',
         title: 'Problem navigation',
-        description: 'Clarifies use cases, entities and edge cases before modelling.',
+        description: 'Clarifies use cases, entities and edge cases before modeling.',
         signals: [
           { id: 'use-cases', label: 'Names the use cases', terms: ['requirement', 'use case', 'actor', 'user can', 'must support', 'scenario'] },
           { id: 'entities', label: 'Identifies the core entities', terms: ['entity', 'entities', 'noun', 'core object', 'domain object'] },
@@ -151,18 +151,18 @@ export const rubrics: Rubric[] = [
         bar: { Junior: 1, 'Mid-level': 2, Senior: 3, Staff: 3, Manager: 2 },
         expectations: {
           Junior: 'Names the main use case and asks a clarifying question.',
-          'Mid-level': 'Lists use cases and the core entities before modelling.',
+          'Mid-level': 'Lists use cases and the core entities before modeling.',
           Senior: 'Drives use cases, entities, scope and edge cases before writing classes.',
           Staff: 'Frames the model around change: which use cases are stable and which will evolve.',
-          Manager: 'Clarifies the use cases and agrees scope before modelling.',
+          Manager: 'Clarifies the use cases and agrees scope before modeling.',
         },
-        failure: 'Starts writing classes before agreeing which behaviour the model must support.',
+        failure: 'Starts writing classes before agreeing which behavior the model must support.',
         probe: 'Which use cases must this model support today, and which edge cases would break a naive version?',
         remediation: [{ lesson: 'low-level-design/introduction', quiz: 'object-modeling' }],
       },
       {
         id: 'modeling',
-        title: 'Object modelling',
+        title: 'Object modeling',
         description: 'Assigns clear responsibilities, interfaces and relationships.',
         signals: [
           { id: 'classes', label: 'Defines classes or types', terms: ['class', 'type', 'model', 'record', 'struct'] },
@@ -173,19 +173,19 @@ export const rubrics: Rubric[] = [
         ],
         bar: { Junior: 2, 'Mid-level': 3, Senior: 4, Staff: 4, Manager: 3 },
         expectations: {
-          Junior: 'Proposes classes that hold the main data and behaviour.',
+          Junior: 'Proposes classes that hold the main data and behavior.',
           'Mid-level': 'Defines classes, interfaces and their responsibilities.',
           Senior: "Defines cohesive classes behind interfaces with clear relationships that cover the exercise's core topics.",
           Staff: 'Produces a model whose boundaries make likely changes cheap.',
           Manager: 'Proposes a credible model and explains its responsibilities.',
         },
         failure: 'Creates classes that only hold data, or one class that does everything.',
-        probe: 'Which class owns this behaviour, what interface does it expose, and what does it depend on?',
+        probe: 'Which class owns this behavior, what interface does it expose, and what does it depend on?',
         remediation: [{ lesson: 'low-level-design/object-modeling', quiz: 'object-modeling' }, { lesson: 'low-level-design/interfaces', quiz: 'interfaces' }],
       },
       {
         id: 'behavior',
-        title: 'Behaviour and robustness',
+        title: 'Behavior and robustness',
         description: 'Handles state, errors, concurrency and extension.',
         signals: [
           { id: 'state', label: 'Models state and transitions', terms: ['state', 'transition', 'status', 'enum', 'lifecycle'] },
@@ -286,7 +286,7 @@ export const rubrics: Rubric[] = [
   },
   {
     id: 'behavioral-v1',
-    title: 'Behavioural',
+    title: 'Behavioral',
     tracks: ['behavioral'],
     dimensions: [
       {

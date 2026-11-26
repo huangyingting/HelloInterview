@@ -9,6 +9,7 @@ import { IconTile, Progress } from '../components/primitives';
 import { request, useStudio } from '../store';
 import { trackIcons } from '../track-icons';
 import { Select } from '../components/Select';
+import { TargetReadiness } from '../components/Readiness';
 
 export function Dashboard() {
   const { data, setState, act, notify, pending } = useStudio();
@@ -68,6 +69,7 @@ export function Dashboard() {
           <button className="button" disabled={pending}>Save target <ArrowRight size={16}/></button>
         </form>}
         {!data.state.targets.length ? <div className="target-empty"><Target size={27} strokeWidth={1.4}/><div><h3>Give your preparation a destination.</h3><p>Add a company, role, and interview date when you have one.</p></div><button className="text-button" onClick={() => setAdding(true)}>Set a target <ArrowRight size={15}/></button></div> : <div className="target-list">{data.state.targets.map(target => <div key={target.id}><span className="company-letter">{target.company[0]}</span><div><strong>{target.company}</strong><p>{target.level} / {target.role}</p></div><span className="target-date"><CalendarDays size={15}/>{target.date ? new Date(`${target.date}T12:00:00`).toLocaleDateString('en', { month: 'short', day: 'numeric' }) : 'No date set'}</span><Link className="text-link" to={`/guides/${encodeURIComponent(target.company.toLowerCase())}/${encodeURIComponent(target.level.toLowerCase())}`}>Guide <ArrowRight size={15}/></Link><button className="icon-button" disabled={pending} aria-label={`Remove ${target.company} target`} onClick={() => act(async () => setState(await request<UserState>(`/api/targets/${encodeURIComponent(target.id)}`, undefined, 'DELETE')))}><Trash2 size={15}/></button></div>)}</div>}
+        {data.state.targets.map(target => <TargetReadiness key={target.id} target={target} mocks={data.state.mocks} />)}
       </section>
     </div><aside className="dashboard-aside">
       <section className="panel week-panel"><span className="eyebrow">SHOWING UP IS THE WORK</span><h3>Your last seven days</h3><div className="week-days">{week.map(day => <div key={day.key}><span className={data.state.activity.includes(day.key) ? 'active' : ''} aria-label={`${day.key}: ${data.state.activity.includes(day.key) ? 'active' : 'no activity'}`}>{data.state.activity.includes(day.key) ? <Check size={15}/> : <span/>}</span><small>{day.label}</small></div>)}</div><div className="streak-note"><strong>{week.filter(day => data.state.activity.includes(day.key)).length} active days</strong><span>UTC calendar</span></div></section>

@@ -85,3 +85,23 @@ test('exam conditions keep a server countdown, block paste and report the record
   await expect(page.locator('.premium-archive').first()).toContainText('exam conditions');
   expect(failures).toEqual([]);
 });
+
+test('a target interview shows readiness from assessed mocks and one next best action', async ({ page }, testInfo) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Add target', exact: true }).click();
+  await page.getByLabel('Company', { exact: true }).fill('Meta');
+  await page.getByRole('button', { name: 'Save target', exact: false }).click();
+  const readiness = page.getByRole('region', { name: 'Meta readiness' });
+  await expect(readiness).toContainText('SENIOR BAR');
+  await expect(readiness.locator('li')).toHaveCount(3);
+  await expect(readiness.locator('li').first()).toContainText('System and AI design');
+  await expect(readiness).toContainText(/Gathering evidence|No evidence yet/);
+  await expect(readiness).toContainText('NEXT BEST ACTION');
+  await expect(readiness.getByRole('link', { name: 'Start an exam-conditions mock' })).toHaveAttribute('href', /mode=exam/);
+  await page.screenshot({ path: testInfo.outputPath('target-readiness.png'), fullPage: true });
+  await readiness.getByRole('link', { name: 'Start an exam-conditions mock' }).click();
+  await expect(page.getByLabel('Mock conditions')).toContainText('Exam conditions');
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Remove Meta target', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Meta readiness' })).toHaveCount(0);
+});

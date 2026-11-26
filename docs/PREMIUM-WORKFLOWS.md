@@ -80,6 +80,30 @@ speech recognition where it exists. The control discloses that the browser's
 speech service may process audio outside the studio. Practice sessions are
 unchanged.
 
+### Readiness for target interviews
+
+Each target on the dashboard (company, level, optional date) shows a readiness
+record (`shared/readiness.ts`) for the target's disciplines: the curated tracks
+for a known company, otherwise the disciplines the candidate has assessed
+evidence for. For each discipline, it uses the five most recent completed,
+assessed mocks at the target level. It shows how many met the bar, the range
+of ratings for each dimension, and a status. Readiness is never claimed from
+fewer than three sessions ("Gathering evidence"), because one interview is
+noise. With enough sessions, at least 80% at the bar is "Reliably at the bar",
+at least a third is "Inconsistent", and less is "Not at the bar yet".
+
+A single next best action follows from the evidence:
+
+1. Gather evidence (an exam-conditions mock) in the first discipline with fewer
+   than three sessions.
+2. Otherwise, study the lesson that remediates the weakest dimension from the
+   latest sessions.
+3. Within two days of the interview date, rehearse that dimension in a mock
+   instead of studying new material.
+4. "Keep it warm" when every dimension met the bar.
+
+Readiness is computed in the browser from saved sessions and stores nothing new.
+
 Draft saving precedes grading. Provider failures leave the draft intact.
 Revision checks prevent a late response or another tab from overwriting newer
 work. Access is checked again when asynchronous grading finishes. The archive

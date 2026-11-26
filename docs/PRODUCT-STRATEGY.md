@@ -99,7 +99,7 @@ The studio's documentation is deliberately honest; this strategy keeps that.
 
 ## Strategy
 
-### Stop or deprioritise
+### Stop or deprioritize
 
 - Expanding lesson and quiz volume. Existing content becomes *remediation*
   linked from failing evidence, which is where it has value.
@@ -139,14 +139,14 @@ Tracked in epic [#68](https://github.com/huangyingting/HelloInterview/issues/68)
 #67: Interview 8–10 candidates who already prepare with an LLM. Ask what makes them
 uneasy, how they decide they are ready, and what they would pay for. If the
 recurring answers are "I can't tell if I'm good enough", "the AI always says
-I'm fine" and "I can't practise the pressure", Phase 1 is right.
+I'm fine" and "I can't practice the pressure", Phase 1 is right.
 
 ## Success metrics
 
 | Metric | Definition | Why it matters |
 |---|---|---|
 | Activation | Completes one exam-conditions mock within 7 days of sign-up | The exam room is the core value. |
-| Honest signal | Share of reports with at least one "below bar" or "insufficient evidence" finding | A report that never criticises is a chat window. |
+| Honest signal | Share of reports with at least one "below bar" or "insufficient evidence" finding | A report that never criticizes is a chat window. |
 | Habit | 3+ completed mocks within 14 days | Readiness needs several sessions. |
 | Improvement | Median weakest-dimension rating change between mocks 1 and 3 | Proof the loop works. |
 | Trust | Judge agreement with human labels (Phase 2) | Only publishable claim of calibration. |

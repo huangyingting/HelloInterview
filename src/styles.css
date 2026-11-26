@@ -1901,3 +1901,12 @@ button:hover,a:hover { color: var(--accent); }
   .select-option[data-active="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   .select-option[aria-disabled="true"] { color: GrayText; opacity: 1; }
 }
+.readiness { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.readiness-heading { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.readiness ul { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 10px; }
+.readiness li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; }
+.readiness li>div { display: flex; flex-direction: column; min-width: 0; }
+.readiness-ranges { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.readiness-next { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px; margin: 12px 0 8px; border-radius: var(--radius); background: var(--surface-soft); }
+.readiness-next>div { flex: 1 1 260px; min-width: 0; }
+.readiness-next h3 { margin: 4px 0; }

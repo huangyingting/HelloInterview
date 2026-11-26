@@ -15,7 +15,7 @@ When a user resolves a link, the request flow goes from the load balancer to the
 Codes come from a hash with collision checks so each code is unique; we rate limit creation to stop abuse.
 The trade-off: a counter-based ID instead of a hash avoids collisions but leaks volume. If the cache fails we fall back to the database and retry with backoff.
 We shard the table by code to remove the write bottleneck, accept eventual consistency for replicas, and alert on p99 latency metrics.
-To summarize, the design favours read latency; should I go deeper on the ID generator?`;
+To summarize, the design favors read latency; should I go deeper on the ID generator?`;
 
 test('every practice discipline has a complete, monotonic, level-anchored rubric with real remediation', () => {
   const ids = rubrics.map(rubric => rubric.id);
@@ -80,7 +80,7 @@ test('local assessment quotes only the candidate’s own words and credits nothi
   });
 });
 
-test('behavioural ownership requires the candidate’s own actions, not the team’s', () => {
+test('behavioral ownership requires the candidate’s own actions, not the team’s', () => {
   const problem = problems.find(p => p.id === 'conflict-story')!;
   const team = assessEvidence(problem, 'Senior', 'We had a disagreement about the database. We discussed it and we chose Postgres. It went fine.');
   assert.equal(team.dimensions.find(d => d.id === 'ownership')!.rating, 'insufficient');
