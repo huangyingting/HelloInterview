@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { problems } from '../../shared/catalog';
+import { assessEvidence, sessionAssessment } from '../../shared/assessment';
 import { emptyState } from '../../shared/domain';
 import { mockTurnProblem, nextMockQuestion, projectPatch, sourcePathIssue } from '../../shared/premium';
 import type { PracticeProblem, Problem } from '../../shared/types';
@@ -240,13 +241,15 @@ export class SandboxInputs {
             question: mock.question,
             focus: mock.focus,
             answer: mock.draft,
-            feedback: { ...result.output, source: 'ai' },
+            feedback: { ...result.output, source: 'ai', assessment: assessEvidence(problem, mock.level, mock.draft) },
           });
           mock.draft = '';
           mock.revision += 1;
           revision = mock.revision;
           if (mock.turns.length === mock.length) {
             mock.completedAt = new Date().toISOString();
+            const assessment = sessionAssessment(problem, mock);
+            if (assessment) mock.assessment = assessment;
             state.recognition += 10;
           } else {
             Object.assign(mock, nextMockQuestion(problem, mock));

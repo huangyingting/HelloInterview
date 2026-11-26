@@ -227,12 +227,26 @@ export interface QuizReport {
   contentVersion: string;
   provenance: 'versioned' | 'legacy-unversioned';
 }
+export type BarRating = 'insufficient' | 'below' | 'approaching' | 'at' | 'above';
+export interface DimensionAssessment {
+  id: string;
+  rating: BarRating;
+  signals: string[];
+  evidence: string[];
+}
+export interface Assessment {
+  rubric: string;
+  level: Level;
+  verdict: Exclude<BarRating, 'insufficient'>;
+  dimensions: DimensionAssessment[];
+}
 export interface Feedback {
   score: number;
   strengths: string[];
   improvements: string[];
   summary: string;
   source: 'rubric' | 'ai';
+  assessment?: Assessment;
 }
 export interface User {
   id: string;
@@ -307,6 +321,8 @@ export interface MockSession {
   turns: MockTurn[];
   createdAt: string;
   completedAt?: string;
+  /** Whole-session evidence assessment, computed on the server when the final turn is saved. */
+  assessment?: Assessment;
 }
 export interface CustomQuiz {
   id: string;

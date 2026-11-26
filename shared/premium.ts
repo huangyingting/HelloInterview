@@ -1,4 +1,6 @@
 import { companies, problems, questionIndex, quizTopics, tracks } from './public-catalog';
+import { rankDimensions, sessionAssessment } from './assessment';
+import { rubricFor } from './rubrics';
 import type { Level, MockSession, PlanTask, Problem, ProjectFile, StudyPlan, UserState } from './types';
 
 export const companyTracks: Record<string, string[]> = {
@@ -27,7 +29,18 @@ export function nextMockQuestion(problem: Problem, session: Pick<MockSession, 't
   const behavioral = ['Set the scene and explain why this situation mattered.', 'Clarify your responsibility and the goal.', 'Walk through your personal actions, not just what the team did.', 'Explain the outcome and what evidence supports it.', 'Describe what you learned and what you would change next time.'];
   const prompt = problem.track === 'behavioral' ? behavioral[focus] : `Explain ${problem.keywords[focus][0]} in your approach to ${problem.title.toLowerCase()}.`;
   const depth = session.level === 'Staff' || session.level === 'Manager' ? 'Explain the wider impact, who you would involve, and how you would measure success.' : 'Give a concrete example and explain an alternative you rejected.';
+  const probe = weakestProbe(problem, session);
+  if (probe) return { focus, question: `Let’s go deeper: ${prompt} ${probe}${session.level === 'Staff' || session.level === 'Manager' ? ` ${depth}` : ''}` };
   return { focus, question: `Let’s go deeper: ${prompt} ${session.turns.length % 2 ? 'What could go wrong, and how would you detect it?' : 'What evidence would change your approach?'} ${depth}` };
+}
+/** An interviewer returns to the signal they have not seen yet, once per dimension. */
+function weakestProbe(problem: Problem, session: Pick<MockSession, 'turns' | 'level'>) {
+  const assessment = sessionAssessment(problem, session);
+  if (!assessment) return null;
+  const rubric = rubricFor(problem.track), asked = session.turns.map(turn => turn.question).join('\n');
+  const weak = rankDimensions(assessment).find(d => d.rating !== 'at' && d.rating !== 'above'
+    && !asked.includes(rubric.dimensions.find(candidate => candidate.id === d.id)!.probe));
+  return weak ? rubric.dimensions.find(candidate => candidate.id === weak.id)!.probe : null;
 }
 export function mockTurnProblem(problem: Problem, session: MockSession): Problem {
   if (!session.turns.length) return problem;

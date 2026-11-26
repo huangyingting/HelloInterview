@@ -7,7 +7,8 @@ import { prismaConnection } from '../server/db/prisma';
 import { bootstrapAdminAccount } from './bootstrap-admin';
 import { createAccountInvitation } from '../server/account-admission/invitations';
 import { registerInInvitationMode } from '../server/account-admission/registration';
-import { browserAccount, browserOrigin, browserPort } from '../tests/browser-account';
+import { browserAccount, browserOrigin, browserPort, browserProAccount } from '../tests/browser-account';
+import { Entitlements } from '../server/entitlements';
 import { migrateJobs } from '../server/jobs';
 
 const rootUrl = process.env.TEST_DATABASE_URL;
@@ -69,6 +70,14 @@ try {
     if (!invitation.ok) throw new Error('The isolated browser invitation could not be created.');
     const member = await registerInInvitationMode({ token: invitation.token, ...browserAccount });
     if (!member.ok) throw new Error('The isolated browser member could not be admitted.');
+    const proInvitation = await createAccountInvitation({ email: browserProAccount.email, invitedById: admin.userId });
+    if (!proInvitation.ok) throw new Error('The isolated premium browser invitation could not be created.');
+    const pro = await registerInInvitationMode({ token: proInvitation.token, ...browserProAccount });
+    if (!pro.ok) throw new Error('The isolated premium browser member could not be admitted.');
+    const now = Date.now();
+    await new Entitlements(prismaConnection()).issue({ owner: pro.user.id, source: { kind: 'engineering', key: `browser-fixture-${randomUUID()}` },
+      policy: 'pro-v1', startsAt: now - 60_000, endsAt: now + 86_340_000,
+      evidence: { actor: 'browser-fixture', reason: 'Isolated browser fixture access for premium workflow tests.' } });
   } finally {
     await prismaConnection().close();
   }

@@ -1,0 +1,108 @@
+import { rubricById, rubricFor, type Rubric, type RubricDimension, type RubricSignal } from './rubrics';
+import type { Assessment, BarRating, DimensionAssessment, Level, MockSession, Problem } from './types';
+
+const quoteLimit = 240;
+const ratingOrder: BarRating[] = ['insufficient', 'below', 'approaching', 'at', 'above'];
+
+export const ratingLabels: Record<BarRating, string> = {
+  insufficient: 'No evidence', below: 'Below the bar', approaching: 'Approaching the bar', at: 'At the bar', above: 'Above the bar',
+};
+
+function escape(term: string) {
+  return term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+function termPattern(term: string) {
+  return new RegExp(`${/^\w/.test(term) ? '\\b' : ''}${escape(term)}`, 'i');
+}
+function mentions(text: string, terms: string[]) {
+  return terms.some(term => termPattern(term).test(text));
+}
+
+export function answerSentences(answer: string) {
+  return answer.split(/(?<=[.!?])\s+|\n+/).map(sentence => sentence.trim()).filter(sentence => sentence.length > 0);
+}
+
+function quote(sentence: string) {
+  if (sentence.length <= quoteLimit) return sentence;
+  const cut = sentence.slice(0, quoteLimit);
+  return cut.slice(0, Math.max(cut.lastIndexOf(' '), quoteLimit / 2)).trimEnd();
+}
+
+function topicsCovered(problem: Problem, answer: string) {
+  if (!problem.keywords.length) return false;
+  const covered = problem.keywords.filter(group => mentions(answer, group)).length;
+  return covered >= Math.ceil(problem.keywords.length / 2);
+}
+
+function signalInSentence(signal: RubricSignal, sentence: string, problem: Problem) {
+  if (signal.problemTopics) return problem.keywords.some(group => mentions(sentence, group));
+  return !!signal.pattern?.test(sentence) || !!signal.terms && mentions(sentence, signal.terms);
+}
+
+/** Maps distinct observed signals to a rating for the level's bar. No signal means no credit. */
+export function rateSignals(observed: number, bar: number, available: number): BarRating {
+  if (observed === 0) return 'insufficient';
+  if (observed >= bar + 2 || observed > bar && observed === available) return 'above';
+  if (observed >= bar) return 'at';
+  if (observed === bar - 1) return 'approaching';
+  return 'below';
+}
+
+export function verdictFor(dimensions: Pick<DimensionAssessment, 'rating'>[]): Assessment['verdict'] {
+  const failing = dimensions.filter(d => d.rating === 'below' || d.rating === 'insufficient').length;
+  if (failing >= 2) return 'below';
+  if (failing === 1 || dimensions.some(d => d.rating === 'approaching')) return 'approaching';
+  return dimensions.filter(d => d.rating === 'above').length * 2 >= dimensions.length ? 'above' : 'at';
+}
+
+function assessDimension(dimension: RubricDimension, problem: Problem, level: Level, answer: string, sentences: string[]): DimensionAssessment {
+  const observed = dimension.signals.filter(signal => signal.problemTopics
+    ? topicsCovered(problem, answer)
+    : sentences.some(sentence => signalInSentence(signal, sentence, problem)));
+  const evidence = sentences
+    .map((sentence, index) => ({ sentence, index, hits: observed.filter(signal => signalInSentence(signal, sentence, problem)).length }))
+    .filter(candidate => candidate.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.index - b.index)
+    .slice(0, 2)
+    .map(candidate => quote(candidate.sentence));
+  return {
+    id: dimension.id,
+    rating: rateSignals(observed.length, dimension.bar[level], dimension.signals.length),
+    signals: observed.map(signal => signal.id),
+    evidence,
+  };
+}
+
+/**
+ * Deterministic local evidence check. It only credits signals it can quote
+ * from the answer; it is not semantic understanding or a hiring prediction.
+ */
+export function assessEvidence(problem: Problem, level: Level, answer: string, rubric: Rubric = rubricFor(problem.track)): Assessment {
+  const sentences = answerSentences(answer);
+  const dimensions = rubric.dimensions.map(dimension => assessDimension(dimension, problem, level, answer, sentences));
+  return { rubric: rubric.id, level, verdict: verdictFor(dimensions), dimensions };
+}
+
+/** Signals accumulate across an interview, so the session is assessed over every saved answer. */
+export function sessionAssessment(problem: Problem, session: Pick<MockSession, 'level' | 'turns'>): Assessment | null {
+  if (!session.turns.length || session.turns.some(turn => !turn.feedback.assessment)) return null;
+  const rubric = rubricById(session.turns[0].feedback.assessment!.rubric);
+  if (!rubric) return null;
+  return assessEvidence(problem, session.level, session.turns.map(turn => turn.answer).join('\n'), rubric);
+}
+
+export function rankDimensions(assessment: Assessment) {
+  return assessment.dimensions
+    .map((dimension, index) => ({ dimension, index }))
+    .sort((a, b) => ratingOrder.indexOf(a.dimension.rating) - ratingOrder.indexOf(b.dimension.rating) || a.index - b.index)
+    .map(entry => entry.dimension);
+}
+
+/** Up to three dimensions that would keep this answer below the bar, most serious first. */
+export function failingDimensions(assessment: Assessment) {
+  return rankDimensions(assessment).filter(d => d.rating === 'insufficient' || d.rating === 'below').slice(0, 3);
+}
+
+export function ratingDelta(previous: BarRating, current: BarRating) {
+  return ratingOrder.indexOf(current) - ratingOrder.indexOf(previous);
+}

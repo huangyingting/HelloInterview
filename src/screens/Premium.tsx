@@ -10,6 +10,7 @@ import { ContentStatus, useContent } from '../content';
 import type { PracticeProblem } from '../../shared/types';
 import { download } from '../download';
 import { Select } from '../components/Select';
+import { AssessmentReport, previousAssessed, RatingBadge } from '../components/MockAssessment';
 export function PremiumStudio() {
   const { can, data } = useStudio(), [company, setCompany] = useState('Meta'), [difficulty, setDifficulty] = useState('All');
   const list = companyProblems(company).filter(p => difficulty === 'All' || p.difficulty === difficulty);
@@ -29,7 +30,7 @@ export function PremiumStudio() {
       <div className="premium-pack-list">{list.map(p => <div key={p.id}><div><strong>{p.title}</strong><p>{practiceLabels[p.track]} · {p.difficulty}</p></div><Link className="text-link" to={`/premium/mock?problem=${p.id}&company=${company}`}>Practice a conversation <ArrowRight size={14} /></Link></div>)}</div>
       {!list.length && <Empty title="No exercises match" description="Choose another difficulty for this original preparation pack." />}
     </section>
-    <div className="local-notice">Follow-up selection uses an original local topic-coverage heuristic, not a recovered reference algorithm. Grading is labeled local rubric or configured AI; no hiring prediction is made.</div>
+    <div className="local-notice">Follow-up selection uses an original local topic-coverage heuristic, not a recovered reference algorithm. Reports rate each rubric dimension from quoted evidence against your target level; no hiring prediction is made.</div>
   </>;
 }
 export function MockPage({ id }: { id?: string }) {
@@ -61,7 +62,7 @@ function MockSetup() {
 }
 function MockArchive() {
   const { data } = useStudio();
-  return data.state.mocks.length ? <div className="premium-archive">{data.state.mocks.map(m => <Link key={m.id} to={`/premium/mock/${m.id}`}><div><strong>{problems.find(p => p.id === m.problemId)?.title}</strong><p>{m.company} · {m.level} · {m.turns.length}/{m.length} turns</p></div><Badge>{m.completedAt ? `${mockReport(m).score}/100` : 'Resume draft'}</Badge><ArrowRight size={16} /></Link>)}</div> : <Empty title="Your next conversation starts here" description="Saved drafts and completed reports appear in this archive." />;
+  return data.state.mocks.length ? <div className="premium-archive">{data.state.mocks.map(m => <Link key={m.id} to={`/premium/mock/${m.id}`}><div><strong>{problems.find(p => p.id === m.problemId)?.title}</strong><p>{m.company} · {m.level} · {m.turns.length}/{m.length} turns</p></div>{m.assessment ? <RatingBadge rating={m.assessment.verdict} /> : <Badge>{m.completedAt ? `${mockReport(m).score}/100` : 'Resume draft'}</Badge>}<ArrowRight size={16} /></Link>)}</div> : <Empty title="Your next conversation starts here" description="Saved drafts and completed reports appear in this archive." />;
 }
 function MockSessionPage({ id }: { id: string }) {
   const { can, data, act, pending, setState, notify, refresh } = useStudio();
@@ -82,8 +83,9 @@ function MockSessionPage({ id }: { id: string }) {
     const report = mockReport(session);
     return <>
       <Link className="back-link" to="/premium/mock"><ArrowLeft size={15} /> Mock interview archive</Link>
-      <PageHeading eyebrow={`${session.company} · ${session.level} · ${session.turns.length} TURNS`} title="Your interview report." description="A record of this practice conversation, not an assessment of hiring readiness." action={<button className="button secondary small" onClick={() => download('mock-interview-report.json', JSON.stringify({ session, report }, null, 2))}><Download size={15} /> Export report</button>} />
-      <div className="mock-score panel"><strong>{report.score}<small>/100</small></strong><div><h2>{problem.title}</h2><p>{report.sources.includes('ai') ? 'Includes configured AI feedback' : 'Local topic rubric · not AI'} · original local follow-up selection</p></div></div>
+      <PageHeading eyebrow={`${session.company} · ${session.level} · ${session.turns.length} TURNS`} title={session.assessment ? problem.title : 'Your interview report.'} description={session.assessment ? 'Would this pass at your level, and what exactly would not? Every rating cites your own words.' : 'A record of this practice conversation, not an assessment of hiring readiness.'} action={<button className="button secondary small" onClick={() => download('mock-interview-report.json', JSON.stringify({ session, report }, null, 2))}><Download size={15} /> Export report</button>} />
+      {session.assessment ? <div className="premium-report"><AssessmentReport assessment={session.assessment} track={problem.track} previous={previousAssessed(session, data.state.mocks)?.assessment} /></div>
+        : <div className="mock-score panel"><strong>{report.score}<small>/100</small></strong><div><h2>{problem.title}</h2><p>{report.sources.includes('ai') ? 'Includes configured AI feedback' : 'Local topic rubric · not AI'} · original local follow-up selection</p></div></div>}
       <div className="two-column premium-report"><section className="panel"><h2>What your answers covered</h2><ul>{report.strengths.map(s => <li key={s}>{s}</li>)}</ul>{!report.strengths.length && <p>No topic coverage was identified by this rubric.</p>}</section><section className="panel"><h2>Your next practice</h2><ul>{report.improvements.map(s => <li key={s}>{s}</li>)}</ul><Link className="text-link" to={`/learn/${problem.track === 'code-review' ? 'ai-coding' : problem.track}`}>Review the foundations <ArrowRight size={15} /></Link></section></div>
       <MockTranscript session={session} />
     </>;
@@ -106,7 +108,7 @@ function MockSessionPage({ id }: { id: string }) {
 }
 function MockTranscript({ session }: { session: MockSession }) {
   if (!session.turns.length) return null;
-  return <section className="mock-transcript"><div className="section-heading"><h2>Your conversation</h2><span>{session.turns.length} saved responses</span></div>{session.turns.map((turn, i) => <details className="panel" key={i} open={i === session.turns.length - 1}><summary><span>Turn {i + 1} · {turn.question}</span><Badge>{turn.feedback.score}/100</Badge></summary><p className="post-body">{turn.answer}</p><div className="local-notice">{turn.feedback.source === 'ai' ? 'Configured AI feedback' : 'Local rubric · not AI'}</div><p>{turn.feedback.summary}</p><ul>{turn.feedback.improvements.map(s => <li key={s}>{s}</li>)}</ul></details>)}</section>;
+  return <section className="mock-transcript"><div className="section-heading"><h2>Your conversation</h2><span>{session.turns.length} saved responses</span></div>{session.turns.map((turn, i) => <details className="panel" key={i} open={i === session.turns.length - 1}><summary><span>Turn {i + 1} · {turn.question}</span>{turn.feedback.assessment ? <RatingBadge rating={turn.feedback.assessment.verdict} /> : <Badge>{turn.feedback.score}/100</Badge>}</summary><p className="post-body">{turn.answer}</p><div className="local-notice">{turn.feedback.source === 'ai' ? 'Configured AI feedback' : 'Local rubric · not AI'}</div><p>{turn.feedback.summary}</p><ul>{turn.feedback.improvements.map(s => <li key={s}>{s}</li>)}</ul></details>)}</section>;
 }
 export function StudyPlansPage({ id }: { id?: string }) {
   const { can, data, act, setState, pending } = useStudio(), navigate = useNavigate(), [params] = useSearchParams();

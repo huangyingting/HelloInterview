@@ -37,6 +37,32 @@ Feedback uses the labeled local rubric unless a provider is configured.
 Configured grading sends the question, exercise, level, company context, prior
 responses, and current response to that provider.
 
+### Evidence assessment against level rubrics
+
+Every turn is also assessed against the versioned rubric for its discipline
+(`shared/rubrics.ts`: `design-v1`, `object-design-v1`, `coding-v1`,
+`behavioral-v1`). Each dimension lists observable signals and a per-level bar.
+The local assessor (`shared/assessment.ts`) only credits a signal it can quote
+from the answer. It rates each dimension `insufficient` (nothing quotable),
+`below`, `approaching`, `at` or `above` the target level's bar. The verdict is
+never "at the bar" while any dimension is below the bar or has no evidence.
+
+Signals accumulate over an interview, so the server assesses the whole session
+when the final turn is saved and stores it on the session. After an assessed
+turn, the next follow-up probes the weakest dimension that has not been probed
+yet. The report shows the verdict, up to three dimensions that would keep the
+answer below the bar (each with the failure pattern, the level expectation, a
+quote or its absence, and a lesson and a quiz), evidence for every dimension,
+and changes since the previous completed session with the same rubric and
+level. Legacy sessions keep their original report.
+
+The assessment is a local evidence check, not AI. It is not a prediction of any
+company's decision. Turns graded by managed AI also receive the local
+assessment. An AI-judged rubric assessment needs a newly reviewed input policy
+version: `sandbox-ai-input-v1` prompts are immutable. Optional `assessment`
+fields are forward-compatible. Rolling back to a build without them would
+reject stored sessions under the strict state schema, so roll forward instead.
+
 Draft saving precedes grading. Provider failures leave the draft intact.
 Revision checks prevent a late response or another tab from overwriting newer
 work. Access is checked again when asynchronous grading finishes. The archive

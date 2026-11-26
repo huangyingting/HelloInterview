@@ -5,9 +5,16 @@ const text = z.string().max(40000);
 const id = z.string().min(1).max(200);
 const revision = z.number().int().nonnegative().optional();
 const level = z.enum(['Junior', 'Mid-level', 'Senior', 'Staff', 'Manager']);
+const rating = z.enum(['insufficient', 'below', 'approaching', 'at', 'above']);
+const assessment = z.strictObject({
+  rubric: id, level, verdict: rating.exclude(['insufficient']),
+  dimensions: z.array(z.strictObject({
+    id, rating, signals: z.array(id).max(20), evidence: z.array(text.max(1000)).max(3),
+  })).min(1).max(12),
+});
 const feedback = z.strictObject({
   score: z.number().min(0).max(100), strengths: z.array(text), improvements: z.array(text),
-  summary: text, source: z.enum(['rubric', 'ai']),
+  summary: text, source: z.enum(['rubric', 'ai']), assessment: assessment.optional(),
 });
 const file = z.strictObject({ path: id, original: text.max(20000).nullable(), content: text.max(20000).nullable() });
 const projectBrief: z.ZodType<PracticeProblem> = z.strictObject({
@@ -39,7 +46,7 @@ export const userStateSchema: z.ZodType<UserState> = z.strictObject({
     id, problemId: id, company: text, level, length: z.number().int().positive(),
     question: text, focus: z.number().int(), draft: text, revision: z.number().int().nonnegative(),
     turns: z.array(z.strictObject({ question: text, focus: z.number().int(), answer: text, feedback })).max(5),
-    createdAt: text, completedAt: text.optional(),
+    createdAt: text, completedAt: text.optional(), assessment: assessment.optional(),
   })).max(100),
   customQuizzes: z.array(z.strictObject({
     id, title: text, topics: z.array(id), mode: z.enum(['all', 'missed']),

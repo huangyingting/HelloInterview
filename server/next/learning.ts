@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Capability } from '../../shared/access';
 import { companies, getTrack, levels, problems, quizQuestions, quizTopics, tracks } from '../../shared/catalog';
 import { assessAnswer, courseCompletion } from '../../shared/domain';
+import { assessEvidence, sessionAssessment } from '../../shared/assessment';
 import { courses } from '../../shared/courses';
 import {
   chooseQuestions,
@@ -456,7 +457,8 @@ export async function respondToMock(request: Request, id: string, input: unknown
     }
     const problem = problems.find(candidate => candidate.id === session.problemId);
     if (!problem) throw new Error('The saved mock interview problem is unavailable.');
-    const feedback = assessAnswer(mockTurnProblem(problem, session), session.draft);
+    const feedback = { ...assessAnswer(mockTurnProblem(problem, session), session.draft),
+      assessment: assessEvidence(problem, session.level, session.draft) };
     session.turns.push({
       question: session.question,
       focus: session.focus,
@@ -467,6 +469,8 @@ export async function respondToMock(request: Request, id: string, input: unknown
     session.revision += 1;
     if (session.turns.length === session.length) {
       session.completedAt = new Date().toISOString();
+      const assessment = sessionAssessment(problem, session);
+      if (assessment) session.assessment = assessment;
       state.recognition += 10;
     } else {
       Object.assign(session, nextMockQuestion(problem, session));
