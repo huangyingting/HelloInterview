@@ -63,6 +63,23 @@ version: `sandbox-ai-input-v1` prompts are immutable. Optional `assessment`
 fields are forward-compatible. Rolling back to a build without them would
 reject stored sessions under the strict state schema, so roll forward instead.
 
+### Exam conditions
+
+Setup offers **Practice** (untimed, paste allowed) or **Exam conditions**: ten
+minutes per turn in a three-turn interview, seven in a five-turn one. The server
+records each turn's start. The countdown is derived from that record, so saving,
+reloading or leaving never pauses it. A turn's time runs to its final saved
+answer, as measured by the server. Overtime is recorded, never discarded, and
+candidates can still submit after time runs out.
+
+Paste and drop are blocked in the answer field. Blocked attempts and times the
+candidate leaves the tab are counted in the browser, saved with the draft
+(counts only increase), and appear only in the candidate's own report, under a
+rehearsal-not-proctoring label. Answers can be spoken through the browser's
+speech recognition where it exists. The control discloses that the browser's
+speech service may process audio outside the studio. Practice sessions are
+unchanged.
+
 Draft saving precedes grading. Provider failures leave the draft intact.
 Revision checks prevent a late response or another tab from overwriting newer
 work. Access is checked again when asynchronous grading finishes. The archive

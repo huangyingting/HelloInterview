@@ -1,7 +1,7 @@
 import { companies, problems, questionIndex, quizTopics, tracks } from './public-catalog';
 import { rankDimensions, sessionAssessment } from './assessment';
 import { rubricFor } from './rubrics';
-import type { Level, MockSession, PlanTask, Problem, ProjectFile, StudyPlan, UserState } from './types';
+import type { ExamTurnRecord, Level, MockSession, PlanTask, Problem, ProjectFile, StudyPlan, UserState } from './types';
 
 export const companyTracks: Record<string, string[]> = {
   Meta: ['system-design', 'behavioral', 'code'],
@@ -41,6 +41,19 @@ function weakestProbe(problem: Problem, session: Pick<MockSession, 'turns' | 'le
   const weak = rankDimensions(assessment).find(d => d.rating !== 'at' && d.rating !== 'above'
     && !asked.includes(rubric.dimensions.find(candidate => candidate.id === d.id)!.probe));
   return weak ? rubric.dimensions.find(candidate => candidate.id === weak.id)!.probe : null;
+}
+/** Per-turn exam countdown: ten minutes in a three-turn interview, seven in a five-turn one. */
+export function examTurnSeconds(length: number) {
+  return length === 5 ? 420 : 600;
+}
+/** The exam record for the turn being submitted, timed by the server up to the final saved answer. */
+export function examTurnFields(session: MockSession): { exam?: ExamTurnRecord } {
+  if (!session.exam) return {};
+  const start = Date.parse(session.exam.turnStartedAt), end = Date.parse(session.exam.draftSavedAt ?? session.exam.turnStartedAt);
+  return { exam: { limitSeconds: session.exam.turnLimitSeconds, elapsedSeconds: Math.max(0, Math.round((end - start) / 1000)), ...session.exam.draft } };
+}
+export function startExamTurn(session: MockSession, now: string) {
+  if (session.exam) session.exam = { turnLimitSeconds: session.exam.turnLimitSeconds, turnStartedAt: now, draft: { pastes: 0, focusLosses: 0 } };
 }
 export function mockTurnProblem(problem: Problem, session: MockSession): Problem {
   if (!session.turns.length) return problem;

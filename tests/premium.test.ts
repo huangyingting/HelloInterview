@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { companies, levels, problems, quizTopics } from '../shared/catalog';
 import { emptyState } from '../shared/domain';
 import { gradeQuestionSet } from '../server/content/grading';
-import { chooseQuestions, companyProblems, companyTracks, customQuestionPool, makePlanTasks, mockReport, mockTurnProblem, nextMockQuestion, planTaskComplete, projectPatch, sourcePathIssue } from '../shared/premium';
+import { chooseQuestions, companyProblems, companyTracks, customQuestionPool, examTurnFields, examTurnSeconds, makePlanTasks, startExamTurn, mockReport, mockTurnProblem, nextMockQuestion, planTaskComplete, projectPatch, sourcePathIssue } from '../shared/premium';
 import type { MockSession, ProjectFile, StudyPlan } from '../shared/types';
 
 test('company curation and all generated schedules reference valid original resources', () => {
@@ -111,4 +111,18 @@ test('exported patches apply exactly, including added/deleted files and newline 
       }
     } finally { rmSync(directory, { recursive: true, force: true }); }
   }
+});
+test('exam turns are timed by the server to the final saved answer and restart with clean counts', () => {
+  const session: MockSession = { id: 'exam', problemId: 'short-links', company: 'Meta', level: 'Senior', length: 3, question: 'q', focus: -1, draft: 'answer', revision: 2, createdAt: '2026-11-26T10:00:00.000Z', turns: [],
+    exam: { turnLimitSeconds: examTurnSeconds(3), turnStartedAt: '2026-11-26T10:00:00.000Z', draftSavedAt: '2026-11-26T10:11:30.400Z', draft: { pastes: 2, focusLosses: 1 } } };
+  assert.equal(examTurnSeconds(3), 600);
+  assert.equal(examTurnSeconds(5), 420);
+  assert.deepEqual(examTurnFields(session), { exam: { limitSeconds: 600, elapsedSeconds: 690, pastes: 2, focusLosses: 1 } });
+  assert.deepEqual(examTurnFields({ ...session, exam: undefined }), {});
+  startExamTurn(session, '2026-11-26T10:12:00.000Z');
+  assert.deepEqual(session.exam, { turnLimitSeconds: 600, turnStartedAt: '2026-11-26T10:12:00.000Z', draft: { pastes: 0, focusLosses: 0 } });
+  assert.deepEqual(examTurnFields(session).exam?.elapsedSeconds, 0);
+  const practice: MockSession = { ...session, exam: undefined };
+  startExamTurn(practice, '2026-11-26T10:12:00.000Z');
+  assert.equal(practice.exam, undefined);
 });

@@ -12,6 +12,8 @@ const assessment = z.strictObject({
     id, rating, signals: z.array(id).max(20), evidence: z.array(text.max(1000)).max(3),
   })).min(1).max(12),
 });
+const seconds = z.number().int().nonnegative().max(31_536_000);
+const integrity = z.strictObject({ pastes: z.number().int().nonnegative().max(10000), focusLosses: z.number().int().nonnegative().max(10000) });
 const feedback = z.strictObject({
   score: z.number().min(0).max(100), strengths: z.array(text), improvements: z.array(text),
   summary: text, source: z.enum(['rubric', 'ai']), assessment: assessment.optional(),
@@ -45,8 +47,10 @@ export const userStateSchema: z.ZodType<UserState> = z.strictObject({
   mocks: z.array(z.strictObject({
     id, problemId: id, company: text, level, length: z.number().int().positive(),
     question: text, focus: z.number().int(), draft: text, revision: z.number().int().nonnegative(),
-    turns: z.array(z.strictObject({ question: text, focus: z.number().int(), answer: text, feedback })).max(5),
+    turns: z.array(z.strictObject({ question: text, focus: z.number().int(), answer: text, feedback,
+      exam: integrity.extend({ limitSeconds: seconds, elapsedSeconds: seconds }).optional() })).max(5),
     createdAt: text, completedAt: text.optional(), assessment: assessment.optional(),
+    exam: z.strictObject({ turnLimitSeconds: seconds, turnStartedAt: text, draftSavedAt: text.optional(), draft: integrity }).optional(),
   })).max(100),
   customQuizzes: z.array(z.strictObject({
     id, title: text, topics: z.array(id), mode: z.enum(['all', 'missed']),

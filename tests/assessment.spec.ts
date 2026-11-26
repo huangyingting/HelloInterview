@@ -49,3 +49,39 @@ test('a mock interview probes the missing signal and reports quoted evidence aga
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   expect(failures).toEqual([]);
 });
+
+test('exam conditions keep a server countdown, block paste and report the record to the candidate only', async ({ page }, testInfo) => {
+  const failures: string[] = [];
+  page.on('pageerror', error => failures.push(error.message));
+  await signIn(page);
+  await page.goto('/premium/mock?problem=short-links&company=Meta&level=Senior&mode=exam');
+  await expect(page.getByLabel('Mock conditions')).toContainText('Exam conditions');
+  await page.getByRole('button', { name: 'Start mock interview' }).click();
+  const timer = page.getByRole('timer');
+  await expect(timer).toContainText(/(09:5\d|10:00)/);
+  const field = page.getByLabel('Mock answer');
+  await field.fill(opening);
+  await field.dispatchEvent('paste');
+  await expect(field).toHaveValue(opening);
+  await expect(page.getByText('Paste is disabled under exam conditions.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save interview draft' }).click();
+  await page.reload();
+  await expect(page.getByRole('timer')).toContainText(/09:\d\d/);
+  await page.getByRole('button', { name: 'Submit and continue' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: /Let’s go deeper/ })).toBeVisible();
+  await expect(page.getByRole('timer')).toContainText(/(09:5\d|10:00)/);
+  for (const label of ['Submit and continue', 'Finish interview']) {
+    await page.getByLabel('Mock answer').fill('First, I assume 10k reads per second, and the cache absorbs reads while the database keeps the mapping.');
+    await page.getByRole('button', { name: label }).click();
+    if (label !== 'Finish interview') await expect(page.getByRole('heading', { level: 2, name: /Let’s go deeper/ })).toBeVisible();
+  }
+  const record = page.getByRole('region', { name: 'Exam conditions' });
+  await expect(record).toContainText('Every turn finished within its time limit.');
+  await expect(record).toContainText('1 paste attempt blocked.');
+  await expect(record.locator('li')).toHaveCount(3);
+  await expect(record).toContainText('not proctoring');
+  await page.screenshot({ path: testInfo.outputPath('mock-exam-record.png'), fullPage: true });
+  await page.goto('/premium/mock');
+  await expect(page.locator('.premium-archive').first()).toContainText('exam conditions');
+  expect(failures).toEqual([]);
+});

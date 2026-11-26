@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ClipboardCheck, Code2, Down
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '../navigation';
 import { companies, levels, practiceLabels, problems } from "../../shared/public-catalog";
-import { companyProblems, mockReport, planTaskComplete } from '../../shared/premium';
+import { companyProblems, examTurnSeconds, mockReport, planTaskComplete } from '../../shared/premium';
 import type { MockSession, PlanTask, StudyPlan, UserState } from '../../shared/types';
 import { AuthPrompt, Badge, CardLink, Empty, NotFound, PageHeading, PremiumAccess, Progress } from '../components';
 import { request, useStudio, waitForManagedAi, type ManagedAiReceipt } from '../store';
@@ -11,6 +11,7 @@ import type { PracticeProblem } from '../../shared/types';
 import { download } from '../download';
 import { Select } from '../components/Select';
 import { AssessmentReport, previousAssessed, RatingBadge } from '../components/MockAssessment';
+import { Dictation, ExamClock, ExamRecord } from '../components/ExamConditions';
 export function PremiumStudio() {
   const { can, data } = useStudio(), [company, setCompany] = useState('Meta'), [difficulty, setDifficulty] = useState('All');
   const list = companyProblems(company).filter(p => difficulty === 'All' || p.difficulty === difficulty);
@@ -39,14 +40,14 @@ export function MockPage({ id }: { id?: string }) {
 function MockSetup() {
   const { can, data, act, setState, pending } = useStudio(), navigate = useNavigate(), [params] = useSearchParams();
   const [problemId, setProblemId] = useState(params.get('problem') || 'job-scheduler'), [company, setCompany] = useState(params.get('company') || 'Meta');
-  const [level, setLevel] = useState(params.get('level') || 'Senior'), [length, setLength] = useState('3'), [track, setTrack] = useState('all');
+  const [level, setLevel] = useState(params.get('level') || 'Senior'), [length, setLength] = useState('3'), [track, setTrack] = useState('all'), [mode, setMode] = useState(params.get('mode') === 'exam' ? 'exam' : 'practice');
   const list = problems.filter(p => track === 'all' || p.track === track);
   const invalid = !problems.some(p => p.id === problemId) || !companies.includes(company) || !levels.some(l => l === level);
   if (invalid) return <NotFound />;
   return <>
     <PageHeading eyebrow="A CONVERSATION WITH A NEXT STEP" title="Practice the follow-up." description="A mock session changes focus as your answers reveal covered and missing topics." />
     <PremiumAccess><div className="two-column"><form className="panel premium-form" onSubmit={e => { e.preventDefault(); void act(async () => {
-      const result = await request<{ state: UserState; session: MockSession }>('/api/mocks', { problemId, company, level, length: Number(length) });
+      const result = await request<{ state: UserState; session: MockSession }>('/api/mocks', { problemId, company, level, length: Number(length), mode });
       setState(result.state); navigate(`/premium/mock/${result.session.id}`);
     }); }}>
       <h2>Set the context</h2>
@@ -54,6 +55,7 @@ function MockSetup() {
       <label>Exercise<Select aria-label="Mock exercise" value={problemId} onValueChange={selectedValue => setProblemId(selectedValue)} options={list.map(p => ({ value: p.id, label: p.title + " \u00B7 " + p.difficulty }))}/></label>
       <div className="form-grid"><label>Company context<Select aria-label="Mock company" value={company} onValueChange={selectedValue => setCompany(selectedValue)} options={companies.map(c => ({ value: c, label: c }))}/></label><label>Target level<Select aria-label="Mock level" value={level} onValueChange={selectedValue => setLevel(selectedValue)} options={levels.map(l => ({ value: l, label: l }))}/></label></div>
       <label>Conversation length<Select aria-label="Mock length" value={length} onValueChange={selectedValue => setLength(selectedValue)} options={[{ value: "3", label: "3 turns \u00B7 focused practice" }, { value: "5", label: "5 turns \u00B7 deeper conversation" }]}/></label>
+      <label>Conditions<Select aria-label="Mock conditions" value={mode} onValueChange={selectedValue => setMode(selectedValue)} options={[{ value: 'practice', label: 'Practice \u00B7 untimed, paste allowed' }, { value: 'exam', label: `Exam conditions \u00B7 ${examTurnSeconds(Number(length)) / 60} min per turn, no pause, no paste` }]}/></label>
       <p className="fine-print">Each response is saved before grading. {data.capabilities.ai ? 'Answers and conversation context are sent to your configured AI provider.' : 'Feedback checks topic coverage and depth locally. It is not AI.'} Company context is a preparation preference, not an official interview simulation.</p>
       <button className="button" disabled={pending}>Start mock interview <ArrowRight size={16} /></button>
     </form><section className="panel"><h2>Return to your conversations</h2><MockArchive /></section></div></PremiumAccess>
@@ -62,7 +64,7 @@ function MockSetup() {
 }
 function MockArchive() {
   const { data } = useStudio();
-  return data.state.mocks.length ? <div className="premium-archive">{data.state.mocks.map(m => <Link key={m.id} to={`/premium/mock/${m.id}`}><div><strong>{problems.find(p => p.id === m.problemId)?.title}</strong><p>{m.company} · {m.level} · {m.turns.length}/{m.length} turns</p></div>{m.assessment ? <RatingBadge rating={m.assessment.verdict} /> : <Badge>{m.completedAt ? `${mockReport(m).score}/100` : 'Resume draft'}</Badge>}<ArrowRight size={16} /></Link>)}</div> : <Empty title="Your next conversation starts here" description="Saved drafts and completed reports appear in this archive." />;
+  return data.state.mocks.length ? <div className="premium-archive">{data.state.mocks.map(m => <Link key={m.id} to={`/premium/mock/${m.id}`}><div><strong>{problems.find(p => p.id === m.problemId)?.title}</strong><p>{m.company} · {m.level} · {m.turns.length}/{m.length} turns{m.exam ? ' · exam conditions' : ''}</p></div>{m.assessment ? <RatingBadge rating={m.assessment.verdict} /> : <Badge>{m.completedAt ? `${mockReport(m).score}/100` : 'Resume draft'}</Badge>}<ArrowRight size={16} /></Link>)}</div> : <Empty title="Your next conversation starts here" description="Saved drafts and completed reports appear in this archive." />;
 }
 function MockSessionPage({ id }: { id: string }) {
   const { can, data, act, pending, setState, notify, refresh } = useStudio();
@@ -70,13 +72,22 @@ function MockSessionPage({ id }: { id: string }) {
   const resource = useContent<PracticeProblem>(session && !session.completedAt && can('mock.create') ? `/api/content/problems/${encodeURIComponent(session.problemId)}` : null);
   const [answer, setAnswer] = useState(session?.draft || '');
   const [aiConsent,setAiConsent]=useState(false);
+  const [integrity, setIntegrity] = useState(session?.exam?.draft ?? { pastes: 0, focusLosses: 0 });
+  const exam = session && !session.completedAt ? session.exam : undefined;
+  useEffect(() => setIntegrity(session?.exam?.draft ?? { pastes: 0, focusLosses: 0 }), [session?.exam?.turnStartedAt, id]);
+  useEffect(() => {
+    if (!exam) return;
+    const left = () => { if (document.visibilityState === 'hidden') setIntegrity(value => ({ ...value, focusLosses: value.focusLosses + 1 })); };
+    document.addEventListener('visibilitychange', left);
+    return () => document.removeEventListener('visibilitychange', left);
+  }, [exam?.turnStartedAt]);
   const aiRequest=useRef<{requestId:string;revision:number;operationId?:string}|null>(null);
   useEffect(() => setAnswer(session?.draft || ''), [session?.revision, id]);
   if (!data.user) return <AuthPrompt />;
   if (!session) return <NotFound />;
   const problem = problems.find(p => p.id === session.problemId)!;
   const save = async () => {
-    const state = await request<UserState>(`/api/mocks/${id}/draft`, { revision: session.revision, answer });
+    const state = await request<UserState>(`/api/mocks/${id}/draft`, { revision: session.revision, answer, ...(session.exam ? { integrity } : {}) });
     setState(state); return state.mocks.find(m => m.id === id)!;
   };
   if (session.completedAt) {
@@ -87,6 +98,7 @@ function MockSessionPage({ id }: { id: string }) {
       {session.assessment ? <div className="premium-report"><AssessmentReport assessment={session.assessment} track={problem.track} previous={previousAssessed(session, data.state.mocks)?.assessment} /></div>
         : <div className="mock-score panel"><strong>{report.score}<small>/100</small></strong><div><h2>{problem.title}</h2><p>{report.sources.includes('ai') ? 'Includes configured AI feedback' : 'Local topic rubric · not AI'} · original local follow-up selection</p></div></div>}
       <div className="two-column premium-report"><section className="panel"><h2>What your answers covered</h2><ul>{report.strengths.map(s => <li key={s}>{s}</li>)}</ul>{!report.strengths.length && <p>No topic coverage was identified by this rubric.</p>}</section><section className="panel"><h2>Your next practice</h2><ul>{report.improvements.map(s => <li key={s}>{s}</li>)}</ul><Link className="text-link" to={`/learn/${problem.track === 'code-review' ? 'ai-coding' : problem.track}`}>Review the foundations <ArrowRight size={15} /></Link></section></div>
+      {session.exam && <ExamRecord session={session} />}
       <MockTranscript session={session} />
     </>;
   }
@@ -95,11 +107,13 @@ function MockSessionPage({ id }: { id: string }) {
     <Link className="back-link" to="/premium/mock"><ArrowLeft size={15} /> Return to the archive</Link>
     <PageHeading eyebrow={`${session.company} · ${session.level}`} title={problem.title} description="Take one question at a time. Save a draft whenever you need to pause." action={<Badge>{session.turns.length + 1} of {session.length} turns</Badge>} />
     <PremiumAccess><Progress value={session.turns.length / session.length * 100} label="Interview progress" />
-      <div className="mock-workspace"><aside className="panel"><h2>The brief</h2><p>{resource.value?.description}</p><ul>{resource.value?.requirements.map(r => <li key={r}>{r}</li>)}</ul><p className="fine-print">Follow-ups prioritize topics not covered in earlier answers. {data.capabilities.ai ? 'Grading uses your configured AI provider.' : 'Grading uses a local rubric, not AI.'}</p></aside>
+      <div className="mock-workspace"><aside className="panel">{exam && <ExamClock startedAt={exam.turnStartedAt} limitSeconds={exam.turnLimitSeconds} />}<h2>The brief</h2><p>{resource.value?.description}</p><ul>{resource.value?.requirements.map(r => <li key={r}>{r}</li>)}</ul><p className="fine-print">Follow-ups prioritize topics not covered in earlier answers. {data.capabilities.ai ? 'Grading uses your configured AI provider.' : 'Grading uses a local rubric, not AI.'}</p></aside>
         <form className="panel mock-response" onSubmit={e => { e.preventDefault(); void act(async () => { if(data.capabilities.ai){let intended=aiRequest.current;if(!intended){const saved=await save();intended={requestId:crypto.randomUUID(),revision:saved.revision};aiRequest.current=intended;}if(!intended.operationId){const receipt=await request<ManagedAiReceipt>(`/api/mocks/${id}/respond`,{requestId:intended.requestId,revision:intended.revision,consent:'sandbox-ai-usage-v1',acknowledged:true});intended.operationId=receipt.operationId;}await waitForManagedAi(intended.operationId);await refresh(true);aiRequest.current=null;}else{const saved=await save();setState(await request<UserState>(`/api/mocks/${id}/respond`, { revision: saved.revision }));} }); }}>
           <div className="section-heading"><span className="eyebrow">INTERVIEWER · TURN {session.turns.length + 1}</span><button type="button" className="icon-button" aria-label="Read mock question aloud" onClick={() => { if (!('speechSynthesis' in window)) { notify('Speech synthesis is unavailable in this browser.', true); return; } speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(session.question)); }}><Volume2 size={18} /></button></div>
           <h2>{session.question}</h2>
-          <label>Your response<textarea aria-label="Mock answer" value={answer} disabled={pending} onChange={e => {aiRequest.current=null;setAnswer(e.target.value);}} minLength={30} maxLength={8000} required rows={9} placeholder="Make your assumptions and reasoning visible." /></label>
+          <label>Your response<textarea aria-label="Mock answer" value={answer} disabled={pending} onChange={e => {aiRequest.current=null;setAnswer(e.target.value);}} onPaste={exam ? e => { e.preventDefault(); setIntegrity(value => ({ ...value, pastes: value.pastes + 1 })); notify('Paste is disabled under exam conditions. Type or speak your answer.', true); } : undefined} onDrop={exam ? e => { e.preventDefault(); setIntegrity(value => ({ ...value, pastes: value.pastes + 1 })); } : undefined} minLength={30} maxLength={8000} required rows={9} placeholder="Make your assumptions and reasoning visible." /></label>
+          <Dictation disabled={pending} onText={text => { aiRequest.current = null; setAnswer(current => `${current}${current && !/\s$/.test(current) ? ' ' : ''}${text}`); }} />
+          {exam && <p className="fine-print">Exam conditions: the countdown keeps running if you save, reload or leave. Paste is blocked. Blocked pastes and times you leave this tab are recorded in this browser for your own report only.</p>}
           {data.capabilities.ai&&<label className="checkbox-label"><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/> Send this saved interview turn to {data.capabilities.aiModel}. {data.capabilities.aiPolicy?.notice}</label>}<div className="hero-actions"><button type="button" className="button secondary" disabled={pending} onClick={() => act(async () => { await save(); notify('Interview draft saved.'); })}>Save interview draft</button><button className="button" disabled={pending||(data.capabilities.ai&&!aiConsent)}>{pending ? 'Saving and grading…' : session.turns.length + 1 === session.length ? 'Finish interview' : 'Submit and continue'} <ArrowRight size={16} /></button></div>
           <p className="fine-print">Answers are saved before provider requests. Queue acceptance is not feedback; unknown outcomes keep your draft unchanged for reconciliation.</p>
         </form></div>

@@ -60,7 +60,7 @@ export function AssessmentReport({ assessment, track, previous }: { assessment: 
           <p className="assessment-signals">{d.signals.map(signal => <span key={signal.id} className={item.signals.includes(signal.id) ? 'seen' : ''}>{item.signals.includes(signal.id) ? '✓' : '○'} {signal.label}</span>)}</p>
         </article>;
       })}
-      {previous && <p className="fine-print">Compared with your previous {rubric.title.toLowerCase()} session.</p>}
+      {previous && <p className="fine-print">Compared with your previous {rubric.title} session at this level.</p>}
     </section>
   </>;
 }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { problems } from '../../shared/catalog';
 import { assessEvidence, sessionAssessment } from '../../shared/assessment';
 import { emptyState } from '../../shared/domain';
-import { mockTurnProblem, nextMockQuestion, projectPatch, sourcePathIssue } from '../../shared/premium';
+import { examTurnFields, mockTurnProblem, nextMockQuestion, projectPatch, sourcePathIssue, startExamTurn } from '../../shared/premium';
 import type { PracticeProblem, Problem } from '../../shared/types';
 import type { Capability } from '../../shared/access';
 import { managedAiResultSchema, type ManagedAiResult } from '../ai/schema';
@@ -242,6 +242,7 @@ export class SandboxInputs {
             focus: mock.focus,
             answer: mock.draft,
             feedback: { ...result.output, source: 'ai', assessment: assessEvidence(problem, mock.level, mock.draft) },
+            ...examTurnFields(mock),
           });
           mock.draft = '';
           mock.revision += 1;
@@ -253,6 +254,7 @@ export class SandboxInputs {
             state.recognition += 10;
           } else {
             Object.assign(mock, nextMockQuestion(problem, mock));
+            startExamTurn(mock, new Date().toISOString());
           }
         } else if (result.kind === 'project') {
           const project = state.projects.find(value => value.id === saved.row.source_id);

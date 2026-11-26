@@ -8,11 +8,14 @@ import { courses } from '../../shared/courses';
 import {
   chooseQuestions,
   customQuestionPool,
+  examTurnFields,
+  examTurnSeconds,
   makePlanTasks,
   mockTurnProblem,
   nextMockQuestion,
   projectPatch,
   sourcePathIssue,
+  startExamTurn,
 } from '../../shared/premium';
 import type { Attempt, MockSession, ProjectFile, ProjectWorkspace, QuizQuestion, UserState } from '../../shared/types';
 import type { ManagedAuthSession } from '../auth/adapter';
@@ -87,10 +90,12 @@ const mockSchema = z.strictObject({
   company: z.enum(companies),
   level: z.enum(levels),
   length: z.union([z.literal(3), z.literal(5)]),
+  mode: z.enum(['practice', 'exam']).optional().default('practice'),
 });
 const mockDraftSchema = z.strictObject({
   revision,
   answer: z.string().trim().max(8000),
+  integrity: z.strictObject({ pastes: z.number().int().min(0).max(10000), focusLosses: z.number().int().min(0).max(10000) }).optional(),
 });
 const customQuizSchema = z.strictObject({
   title: z.string().trim().min(3).max(100),
@@ -422,6 +427,9 @@ export async function createMock(request: Request, input: unknown) {
     turns: [],
     createdAt: new Date().toISOString(),
   };
+  if (value.mode === 'exam') {
+    session.exam = { turnLimitSeconds: examTurnSeconds(value.length), turnStartedAt: session.createdAt, draft: { pastes: 0, focusLosses: 0 } };
+  }
   const state = await mutateState(request, 'mock.create', current => {
     if (current.mocks.length >= 100) throw new HttpError(400, 'Your mock interview archive has reached its limit.');
     current.mocks.unshift(session);
@@ -440,6 +448,13 @@ export async function saveMockDraft(request: Request, id: string, input: unknown
     }
     session.draft = value.answer;
     session.revision += 1;
+    if (session.exam) {
+      session.exam.draftSavedAt = new Date().toISOString();
+      session.exam.draft = {
+        pastes: Math.max(session.exam.draft.pastes, value.integrity?.pastes ?? 0),
+        focusLosses: Math.max(session.exam.draft.focusLosses, value.integrity?.focusLosses ?? 0),
+      };
+    }
   });
 }
 
@@ -464,6 +479,7 @@ export async function respondToMock(request: Request, id: string, input: unknown
       focus: session.focus,
       answer: session.draft,
       feedback,
+      ...examTurnFields(session),
     });
     session.draft = '';
     session.revision += 1;
@@ -474,6 +490,7 @@ export async function respondToMock(request: Request, id: string, input: unknown
       state.recognition += 10;
     } else {
       Object.assign(session, nextMockQuestion(problem, session));
+      startExamTurn(session, new Date().toISOString());
     }
   });
 }

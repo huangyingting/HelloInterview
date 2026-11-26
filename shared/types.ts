@@ -302,11 +302,22 @@ export interface QuizAttempt {
   contentVersion?: string;
   questionIds?: string[];
 }
+/** Browser-recorded counts for the candidate's own report; not proctoring. */
+export interface ExamIntegrity {
+  pastes: number;
+  focusLosses: number;
+}
+export interface ExamTurnRecord extends ExamIntegrity {
+  limitSeconds: number;
+  /** Server time from the turn's start to its final saved answer. */
+  elapsedSeconds: number;
+}
 export interface MockTurn {
   question: string;
   focus: number;
   answer: string;
   feedback: Feedback;
+  exam?: ExamTurnRecord;
 }
 export interface MockSession {
   id: string;
@@ -323,6 +334,13 @@ export interface MockSession {
   completedAt?: string;
   /** Whole-session evidence assessment, computed on the server when the final turn is saved. */
   assessment?: Assessment;
+  /** Exam conditions: a per-turn countdown that cannot be paused, with paste blocked. */
+  exam?: {
+    turnLimitSeconds: number;
+    turnStartedAt: string;
+    draftSavedAt?: string;
+    draft: ExamIntegrity;
+  };
 }
 export interface CustomQuiz {
   id: string;
