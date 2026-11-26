@@ -80,6 +80,18 @@ speech recognition where it exists. The control discloses that the browser's
 speech service may process audio outside the studio. Practice sessions are
 unchanged.
 
+### Design whiteboard
+
+System and AI design mocks include the practice diagram editor as a whiteboard.
+It starts empty, so drawing earns credit only when the candidate draws. One board
+evolves across the interview. It is saved with each draft, and each submitted
+turn keeps a snapshot. The server rejects boards outside design disciplines,
+duplicate component IDs, and connections that are duplicated, self-referencing
+or point at missing components. The assessor reads the board as quotable
+sentences ("Whiteboard components: …", "Whiteboard connections: A → B"), so
+drawn components count as solution-design evidence. Managed AI turns receive
+the same text.
+
 ### Readiness for target interviews
 
 Each target on the dashboard (company, level, optional date) shows a readiness

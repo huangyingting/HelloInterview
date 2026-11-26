@@ -312,12 +312,19 @@ export interface ExamTurnRecord extends ExamIntegrity {
   /** Server time from the turn's start to its final saved answer. */
   elapsedSeconds: number;
 }
+/** A design whiteboard: the practice diagram model, shared across an interview's turns. */
+export interface Whiteboard {
+  nodes: DiagramNode[];
+  edges: [string, string][];
+}
 export interface MockTurn {
   question: string;
   focus: number;
   answer: string;
   feedback: Feedback;
   exam?: ExamTurnRecord;
+  /** The whiteboard as it stood when this turn was submitted. */
+  board?: Whiteboard;
 }
 export interface MockSession {
   id: string;
@@ -334,6 +341,7 @@ export interface MockSession {
   completedAt?: string;
   /** Whole-session evidence assessment, computed on the server when the final turn is saved. */
   assessment?: Assessment;
+  board?: Whiteboard;
   /** Exam conditions: a per-turn countdown that cannot be paused, with paste blocked. */
   exam?: {
     turnLimitSeconds: number;

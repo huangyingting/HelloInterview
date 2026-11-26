@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { problems } from '../../shared/catalog';
-import { assessEvidence, sessionAssessment } from '../../shared/assessment';
+import { assessEvidence, mockEvidenceText, sessionAssessment, whiteboardText } from '../../shared/assessment';
 import { emptyState } from '../../shared/domain';
 import { examTurnFields, mockTurnProblem, nextMockQuestion, projectPatch, sourcePathIssue, startExamTurn } from '../../shared/premium';
 import type { PracticeProblem, Problem } from '../../shared/types';
@@ -111,7 +111,8 @@ export class SandboxInputs {
         if (mock.draft.trim().length < 30) throw new HttpError(400, 'Save an interview answer before preparing its exact turn.');
         data = { exercise: brief(mockTurnProblem(problem, mock)), level: mock.level, company: mock.company,
           question: mock.question, answer: mock.draft, turn: mock.turns.length,
-          previousResponses: mock.turns.map(turn => ({ question: turn.question, answer: turn.answer })) };
+          previousResponses: mock.turns.map(turn => ({ question: turn.question, answer: turn.answer })),
+          ...(mock.board?.nodes.length ? { whiteboard: whiteboardText(mock.board) } : {}) };
       }
     }
     const prompt = this.policy.prompts[request.kind];
@@ -241,8 +242,9 @@ export class SandboxInputs {
             question: mock.question,
             focus: mock.focus,
             answer: mock.draft,
-            feedback: { ...result.output, source: 'ai', assessment: assessEvidence(problem, mock.level, mock.draft) },
+            feedback: { ...result.output, source: 'ai', assessment: assessEvidence(problem, mock.level, mockEvidenceText(mock.draft, mock.board)) },
             ...examTurnFields(mock),
+            ...(mock.board ? { board: structuredClone(mock.board) } : {}),
           });
           mock.draft = '';
           mock.revision += 1;

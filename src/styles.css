@@ -1910,3 +1910,6 @@ button:hover,a:hover { color: var(--accent); }
 .readiness-next { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px; margin: 12px 0 8px; border-radius: var(--radius); background: var(--surface-soft); }
 .readiness-next>div { flex: 1 1 260px; min-width: 0; }
 .readiness-next h3 { margin: 4px 0; }
+.mock-board { padding: 26px; margin-top: 24px; }
+.mock-board>.fine-print { margin: 6px 0 14px; }
+.mock-board-summary { white-space: pre-line; font-size: 13px; color: var(--muted); margin-bottom: 16px; }

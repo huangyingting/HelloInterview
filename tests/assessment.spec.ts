@@ -70,10 +70,10 @@ test('exam conditions keep a server countdown, block paste and report the record
   await page.getByRole('button', { name: 'Submit and continue' }).click();
   await expect(page.getByRole('heading', { level: 2, name: /Let’s go deeper/ })).toBeVisible();
   await expect(page.getByRole('timer')).toContainText(/(09:5\d|10:00)/);
-  for (const label of ['Submit and continue', 'Finish interview']) {
+  for (const turn of [2, 3]) {
+    await expect(page.getByText(`${turn} of 3 turns`)).toBeVisible();
     await page.getByLabel('Mock answer').fill('First, I assume 10k reads per second, and the cache absorbs reads while the database keeps the mapping.');
-    await page.getByRole('button', { name: label }).click();
-    if (label !== 'Finish interview') await expect(page.getByRole('heading', { level: 2, name: /Let’s go deeper/ })).toBeVisible();
+    await page.getByRole('button', { name: turn === 3 ? 'Finish interview' : 'Submit and continue' }).click();
   }
   const record = page.getByRole('region', { name: 'Exam conditions' });
   await expect(record).toContainText('Every turn finished within its time limit.');
@@ -104,4 +104,28 @@ test('a target interview shows readiness from assessed mocks and one next best a
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Remove Meta target', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Meta readiness' })).toHaveCount(0);
+});
+
+test('a design mock keeps one whiteboard across turns and quotes it as evidence', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/premium/mock?problem=short-links&company=Meta&level=Senior');
+  await page.getByRole('button', { name: 'Start mock interview' }).click();
+  const board = page.getByRole('region', { name: 'Draw while you explain' });
+  await expect(board).toBeVisible();
+  await expect(board.locator('.diagram-node')).toHaveCount(0);
+  await board.getByRole('button', { name: 'Add component' }).click();
+  await expect(board.getByRole('button', { name: 'Move Cache component', exact: true })).toBeVisible();
+  await page.getByLabel('Mock answer').fill('I would keep the mapping somewhere and return a redirect quickly for every visitor.');
+  await page.getByRole('button', { name: 'Save interview draft' }).click();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Draw while you explain' }).getByRole('button', { name: 'Move Cache component', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Submit and continue' }).click();
+  for (const turn of [2, 3]) {
+    await expect(page.getByText(`${turn} of 3 turns`)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Draw while you explain' }).getByRole('button', { name: 'Move Cache component', exact: true })).toBeVisible();
+    await page.getByLabel('Mock answer').fill('I would keep the mapping somewhere and return a redirect quickly for every visitor.');
+    await page.getByRole('button', { name: turn === 3 ? 'Finish interview' : 'Submit and continue' }).click();
+  }
+  await expect(page.getByRole('region', { name: 'Evidence by dimension' }).locator('blockquote').filter({ hasText: 'Whiteboard components: Cache.' })).toBeVisible();
+  await expect(page.locator('.mock-board-summary').first()).toHaveText('Whiteboard components: Cache.');
 });

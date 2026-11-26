@@ -2,8 +2,10 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ClipboardCheck, Code2, Down
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '../navigation';
 import { companies, levels, practiceLabels, problems } from "../../shared/public-catalog";
-import { companyProblems, examTurnSeconds, mockReport, planTaskComplete } from '../../shared/premium';
-import type { MockSession, PlanTask, StudyPlan, UserState } from '../../shared/types';
+import { companyProblems, examTurnSeconds, mockReport, planTaskComplete, usesWhiteboard } from '../../shared/premium';
+import { whiteboardText } from '../../shared/assessment';
+import { Diagram } from './Practice';
+import type { MockSession, PlanTask, StudyPlan, UserState, Whiteboard } from '../../shared/types';
 import { AuthPrompt, Badge, CardLink, Empty, NotFound, PageHeading, PremiumAccess, Progress } from '../components';
 import { request, useStudio, waitForManagedAi, type ManagedAiReceipt } from '../store';
 import { ContentStatus, useContent } from '../content';
@@ -72,6 +74,8 @@ function MockSessionPage({ id }: { id: string }) {
   const resource = useContent<PracticeProblem>(session && !session.completedAt && can('mock.create') ? `/api/content/problems/${encodeURIComponent(session.problemId)}` : null);
   const [answer, setAnswer] = useState(session?.draft || '');
   const [aiConsent,setAiConsent]=useState(false);
+  const [board, setBoard] = useState<Whiteboard>(session?.board ?? { nodes: [], edges: [] });
+  useEffect(() => setBoard(session?.board ?? { nodes: [], edges: [] }), [session?.revision, id]);
   const [integrity, setIntegrity] = useState(session?.exam?.draft ?? { pastes: 0, focusLosses: 0 });
   const exam = session && !session.completedAt ? session.exam : undefined;
   useEffect(() => setIntegrity(session?.exam?.draft ?? { pastes: 0, focusLosses: 0 }), [session?.exam?.turnStartedAt, id]);
@@ -87,7 +91,7 @@ function MockSessionPage({ id }: { id: string }) {
   if (!session) return <NotFound />;
   const problem = problems.find(p => p.id === session.problemId)!;
   const save = async () => {
-    const state = await request<UserState>(`/api/mocks/${id}/draft`, { revision: session.revision, answer, ...(session.exam ? { integrity } : {}) });
+    const state = await request<UserState>(`/api/mocks/${id}/draft`, { revision: session.revision, answer, ...(session.exam ? { integrity } : {}), ...(usesWhiteboard(problem.track) ? { board } : {}) });
     setState(state); return state.mocks.find(m => m.id === id)!;
   };
   if (session.completedAt) {
@@ -117,12 +121,13 @@ function MockSessionPage({ id }: { id: string }) {
           {data.capabilities.ai&&<label className="checkbox-label"><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/> Send this saved interview turn to {data.capabilities.aiModel}. {data.capabilities.aiPolicy?.notice}</label>}<div className="hero-actions"><button type="button" className="button secondary" disabled={pending} onClick={() => act(async () => { await save(); notify('Interview draft saved.'); })}>Save interview draft</button><button className="button" disabled={pending||(data.capabilities.ai&&!aiConsent)}>{pending ? 'Saving and grading…' : session.turns.length + 1 === session.length ? 'Finish interview' : 'Submit and continue'} <ArrowRight size={16} /></button></div>
           <p className="fine-print">Answers are saved before provider requests. Queue acceptance is not feedback; unknown outcomes keep your draft unchanged for reconciliation.</p>
         </form></div>
+      {usesWhiteboard(problem.track) && <section className="panel mock-board" aria-labelledby="mock-board"><div className="section-heading"><div><span className="eyebrow">WHITEBOARD</span><h2 id="mock-board">Draw while you explain</h2></div><span className="fine-print">Saved with your draft and kept for every turn</span></div><p className="fine-print">Components and connections you draw count as evidence for solution design, quoted as "Whiteboard components" in your report.</p><Diagram nodes={board.nodes} edges={board.edges} onNodes={nodes => { aiRequest.current = null; setBoard(current => ({ ...current, nodes })); }} onEdges={edges => { aiRequest.current = null; setBoard(current => ({ ...current, edges })); }} /></section>}
     </PremiumAccess>{!can('mock.create') && <section className="panel"><h2>{answer === session.draft ? 'Your saved interview draft' : 'Your unsaved interview draft'}</h2><p>{session.question}</p><pre>{answer || 'No answer was saved for this turn.'}</pre>{answer !== session.draft && <p>These editor changes have not been saved to the server. Export them before leaving this page.</p>}<button className="button secondary small" onClick={() => download('mock-interview-draft.json', JSON.stringify({ ...session, draft: answer }, null, 2))}><Download size={15}/> {answer === session.draft ? 'Export saved draft' : 'Export current draft'}</button></section>}<MockTranscript session={session} />
   </>;
 }
 function MockTranscript({ session }: { session: MockSession }) {
   if (!session.turns.length) return null;
-  return <section className="mock-transcript"><div className="section-heading"><h2>Your conversation</h2><span>{session.turns.length} saved responses</span></div>{session.turns.map((turn, i) => <details className="panel" key={i} open={i === session.turns.length - 1}><summary><span>Turn {i + 1} · {turn.question}</span>{turn.feedback.assessment ? <RatingBadge rating={turn.feedback.assessment.verdict} /> : <Badge>{turn.feedback.score}/100</Badge>}</summary><p className="post-body">{turn.answer}</p><div className="local-notice">{turn.feedback.source === 'ai' ? 'Configured AI feedback' : 'Local rubric · not AI'}</div><p>{turn.feedback.summary}</p><ul>{turn.feedback.improvements.map(s => <li key={s}>{s}</li>)}</ul></details>)}</section>;
+  return <section className="mock-transcript"><div className="section-heading"><h2>Your conversation</h2><span>{session.turns.length} saved responses</span></div>{session.turns.map((turn, i) => <details className="panel" key={i} open={i === session.turns.length - 1}><summary><span>Turn {i + 1} · {turn.question}</span>{turn.feedback.assessment ? <RatingBadge rating={turn.feedback.assessment.verdict} /> : <Badge>{turn.feedback.score}/100</Badge>}</summary><p className="post-body">{turn.answer}</p>{turn.board && turn.board.nodes.length > 0 && <p className="mock-board-summary">{whiteboardText(turn.board)}</p>}<div className="local-notice">{turn.feedback.source === 'ai' ? 'Configured AI feedback' : 'Local rubric · not AI'}</div><p>{turn.feedback.summary}</p><ul>{turn.feedback.improvements.map(s => <li key={s}>{s}</li>)}</ul></details>)}</section>;
 }
 export function StudyPlansPage({ id }: { id?: string }) {
   const { can, data, act, setState, pending } = useStudio(), navigate = useNavigate(), [params] = useSearchParams();

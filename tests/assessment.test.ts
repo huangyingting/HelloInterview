@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assessEvidence, failingDimensions, rateSignals, sessionAssessment, verdictFor } from '../shared/assessment';
+import { assessEvidence, failingDimensions, mockEvidenceText, rateSignals, sessionAssessment, verdictFor, whiteboardText } from '../shared/assessment';
 import { levels, practiceTracks, problems, quizTopics, tracks } from '../shared/catalog';
 import { emptyState } from '../shared/domain';
 import { nextMockQuestion } from '../shared/premium';
@@ -118,4 +118,20 @@ test('assessments persist with feedback while legacy feedback without them stays
   assert.equal(sessionAssessment(problem, state.mocks[0]), null);
   assert.equal(sessionAssessment(problem, state.mocks[1])!.rubric, 'design-v1');
   assert.throws(() => userStateSchema.parse({ ...emptyState(), mocks: [mock([{ ...assessed, feedback: { ...assessed.feedback, assessment: { ...assessment, verdict: 'insufficient' as never } } }])] }));
+});
+
+test('whiteboard components and connections become quotable solution-design evidence', () => {
+  const problem = problems.find(p => p.id === 'short-links')!;
+  const board = { nodes: [{ id: 'c', label: 'Client', x: 5, y: 5 }, { id: 'k', label: 'Cache', x: 40, y: 5 }, { id: 'd', label: 'Database', x: 70, y: 5 }], edges: [['c', 'k'], ['k', 'd'], ['k', 'missing']] as [string, string][] };
+  assert.equal(whiteboardText(board), 'Whiteboard components: Client, Cache, Database.\nWhiteboard connections: Client → Cache; Cache → Database.');
+  assert.equal(whiteboardText({ nodes: [], edges: [] }), '');
+  assert.equal(mockEvidenceText('answer'), 'answer');
+  const spoken = 'I would keep the mapping somewhere and return a redirect quickly for every visitor.';
+  const without = assessEvidence(problem, 'Senior', spoken).dimensions.find(d => d.id === 'solution')!;
+  const drawn = assessEvidence(problem, 'Senior', mockEvidenceText(spoken, board)).dimensions.find(d => d.id === 'solution')!;
+  assert.ok(drawn.signals.includes('components') && drawn.signals.includes('data-model'));
+  assert.ok(drawn.signals.length > without.signals.length);
+  assert.ok(drawn.evidence.some(quote => quote.startsWith('Whiteboard components:')));
+  const turn: MockTurn = { question: 'q', focus: -1, answer: spoken, board, feedback: { source: 'rubric', score: 0, strengths: [], improvements: [], summary: 's', assessment: assessEvidence(problem, 'Senior', spoken) } };
+  assert.ok(sessionAssessment(problem, { level: 'Senior', turns: [turn] })!.dimensions.find(d => d.id === 'solution')!.signals.includes('components'));
 });

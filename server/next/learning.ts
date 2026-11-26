@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Capability } from '../../shared/access';
 import { companies, getTrack, levels, problems, quizQuestions, quizTopics, tracks } from '../../shared/catalog';
 import { assessAnswer, courseCompletion } from '../../shared/domain';
-import { assessEvidence, sessionAssessment } from '../../shared/assessment';
+import { assessEvidence, mockEvidenceText, sessionAssessment } from '../../shared/assessment';
 import { courses } from '../../shared/courses';
 import {
   chooseQuestions,
@@ -16,6 +16,7 @@ import {
   projectPatch,
   sourcePathIssue,
   startExamTurn,
+  usesWhiteboard,
 } from '../../shared/premium';
 import type { Attempt, MockSession, ProjectFile, ProjectWorkspace, QuizQuestion, UserState } from '../../shared/types';
 import type { ManagedAuthSession } from '../auth/adapter';
@@ -96,6 +97,10 @@ const mockDraftSchema = z.strictObject({
   revision,
   answer: z.string().trim().max(8000),
   integrity: z.strictObject({ pastes: z.number().int().min(0).max(10000), focusLosses: z.number().int().min(0).max(10000) }).optional(),
+  board: z.strictObject({
+    nodes: z.array(diagramNodeSchema).max(30),
+    edges: z.array(z.tuple([z.string().trim().min(1).max(80), z.string().trim().min(1).max(80)])).max(60),
+  }).optional(),
 });
 const customQuizSchema = z.strictObject({
   title: z.string().trim().min(3).max(100),
@@ -446,6 +451,16 @@ export async function saveMockDraft(request: Request, id: string, input: unknown
     if (session.completedAt || session.revision !== value.revision) {
       throw new HttpError(409, 'This interview changed. Reload the saved session before editing.');
     }
+    if (value.board) {
+      const problem = problems.find(candidate => candidate.id === session.problemId);
+      const ids = new Set(value.board.nodes.map(node => node.id));
+      if (!problem || !usesWhiteboard(problem.track)) throw new HttpError(400, 'This interview discipline does not use a whiteboard.');
+      if (ids.size !== value.board.nodes.length || value.board.edges.some(([from, to]) => from === to || !ids.has(from) || !ids.has(to))
+        || new Set(value.board.edges.map(edge => edge.join('\u0000'))).size !== value.board.edges.length) {
+        throw new HttpError(400, 'Whiteboard connections must join two distinct existing components once.');
+      }
+      session.board = value.board;
+    }
     session.draft = value.answer;
     session.revision += 1;
     if (session.exam) {
@@ -473,13 +488,14 @@ export async function respondToMock(request: Request, id: string, input: unknown
     const problem = problems.find(candidate => candidate.id === session.problemId);
     if (!problem) throw new Error('The saved mock interview problem is unavailable.');
     const feedback = { ...assessAnswer(mockTurnProblem(problem, session), session.draft),
-      assessment: assessEvidence(problem, session.level, session.draft) };
+      assessment: assessEvidence(problem, session.level, mockEvidenceText(session.draft, session.board)) };
     session.turns.push({
       question: session.question,
       focus: session.focus,
       answer: session.draft,
       feedback,
       ...examTurnFields(session),
+      ...(session.board ? { board: structuredClone(session.board) } : {}),
     });
     session.draft = '';
     session.revision += 1;

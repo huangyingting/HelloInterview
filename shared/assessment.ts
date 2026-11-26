@@ -1,5 +1,5 @@
 import { rubricById, rubricFor, type Rubric, type RubricDimension, type RubricSignal } from './rubrics';
-import type { Assessment, BarRating, DimensionAssessment, Level, MockSession, Problem } from './types';
+import type { Assessment, BarRating, DimensionAssessment, Level, MockSession, Problem, Whiteboard } from './types';
 
 const quoteLimit = 240;
 const ratingOrder: BarRating[] = ['insufficient', 'below', 'approaching', 'at', 'above'];
@@ -83,12 +83,24 @@ export function assessEvidence(problem: Problem, level: Level, answer: string, r
   return { rubric: rubric.id, level, verdict: verdictFor(dimensions), dimensions };
 }
 
+/** The whiteboard as quotable sentences, so drawn components count as the candidate's own evidence. */
+export function whiteboardText(board?: Whiteboard) {
+  if (!board?.nodes.length) return '';
+  const label = (id: string) => board.nodes.find(node => node.id === id)?.label;
+  const connections = board.edges.map(([from, to]) => label(from) && label(to) ? `${label(from)} → ${label(to)}` : '').filter(Boolean);
+  return [`Whiteboard components: ${board.nodes.map(node => node.label).join(', ')}.`, connections.length ? `Whiteboard connections: ${connections.join('; ')}.` : ''].filter(Boolean).join('\n');
+}
+export function mockEvidenceText(answer: string, board?: Whiteboard) {
+  const drawn = whiteboardText(board);
+  return drawn ? `${answer}\n${drawn}` : answer;
+}
+
 /** Signals accumulate across an interview, so the session is assessed over every saved answer. */
 export function sessionAssessment(problem: Problem, session: Pick<MockSession, 'level' | 'turns'>): Assessment | null {
   if (!session.turns.length || session.turns.some(turn => !turn.feedback.assessment)) return null;
   const rubric = rubricById(session.turns[0].feedback.assessment!.rubric);
   if (!rubric) return null;
-  return assessEvidence(problem, session.level, session.turns.map(turn => turn.answer).join('\n'), rubric);
+  return assessEvidence(problem, session.level, mockEvidenceText(session.turns.map(turn => turn.answer).join('\n'), session.turns[session.turns.length - 1].board), rubric);
 }
 
 export function rankDimensions(assessment: Assessment) {

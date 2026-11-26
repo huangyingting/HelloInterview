@@ -12,6 +12,10 @@ const assessment = z.strictObject({
     id, rating, signals: z.array(id).max(20), evidence: z.array(text.max(1000)).max(3),
   })).min(1).max(12),
 });
+const board = z.strictObject({
+  nodes: z.array(z.strictObject({ id, label: text, x: z.number().finite(), y: z.number().finite() })).max(30),
+  edges: z.array(z.tuple([id, id])).max(60),
+});
 const seconds = z.number().int().nonnegative().max(31_536_000);
 const integrity = z.strictObject({ pastes: z.number().int().nonnegative().max(10000), focusLosses: z.number().int().nonnegative().max(10000) });
 const feedback = z.strictObject({
@@ -48,8 +52,9 @@ export const userStateSchema: z.ZodType<UserState> = z.strictObject({
     id, problemId: id, company: text, level, length: z.number().int().positive(),
     question: text, focus: z.number().int(), draft: text, revision: z.number().int().nonnegative(),
     turns: z.array(z.strictObject({ question: text, focus: z.number().int(), answer: text, feedback,
-      exam: integrity.extend({ limitSeconds: seconds, elapsedSeconds: seconds }).optional() })).max(5),
+      exam: integrity.extend({ limitSeconds: seconds, elapsedSeconds: seconds }).optional(), board: board.optional() })).max(5),
     createdAt: text, completedAt: text.optional(), assessment: assessment.optional(),
+    board: board.optional(),
     exam: z.strictObject({ turnLimitSeconds: seconds, turnStartedAt: text, draftSavedAt: text.optional(), draft: integrity }).optional(),
   })).max(100),
   customQuizzes: z.array(z.strictObject({

@@ -42,6 +42,10 @@ function weakestProbe(problem: Problem, session: Pick<MockSession, 'turns' | 'le
     && !asked.includes(rubric.dimensions.find(candidate => candidate.id === d.id)!.probe));
   return weak ? rubric.dimensions.find(candidate => candidate.id === weak.id)!.probe : null;
 }
+/** Disciplines whose mock interviews include a design whiteboard. */
+export function usesWhiteboard(track: string) {
+  return track === 'system-design' || track === 'ml-system-design';
+}
 /** Per-turn exam countdown: ten minutes in a three-turn interview, seven in a five-turn one. */
 export function examTurnSeconds(length: number) {
   return length === 5 ? 420 : 600;
