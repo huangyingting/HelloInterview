@@ -83,6 +83,5 @@ operated moderation routine, including how often the owner reviews the queue.
   `dist-server/ai/cli.js worker` with the same container hardening as the
   other workers. The installer installs it disabled, like the other units.
 
-Rolling these out to the operated VM, and enabling the AI worker unit there,
-is an operator action on that host; it was not performed from the development
-machine.
+Rolled out to the operated VM on 2026-11-27 at the owner's request. Release
+evidence is in [70](70-azure-private-beta-activation.md#release-a3fbde3-2026-11-27).

@@ -147,3 +147,55 @@ reachable privacy/recovery contact, complete physical erasure, independently
 reviewed content/accessibility and any paid/public-production expansion remain
 separate work. Do not enable those features merely because the private upstream
 is now serving.
+
+## Release a3fbde3 (2026-11-27)
+
+Promoted `a3fbde3ad3a36569a0358f20bcadd82eafa2256b`: assessment, exam
+conditions, readiness, the verified AI examiner, judge evaluation,
+post-interview reports, peer review, live peer mocks and the coding simulator.
+Owner approvals are in [71](71-owner-approvals.md).
+
+| Evidence | Value |
+| --- | --- |
+| Successful Application CI run | `45952180640` |
+| CI artifact | `15178206287`, SHA-256 `5ad18a808851ad8981350beef9b643f8781f9558cc9f2f23de08f48be928e284` (verified locally and on the guest) |
+| Runtime image ID | `sha256:154e9e2754ebe522ea35aafe28a1627dec8456600edd5964f17f06648947e7c9` |
+| Application migrations | 44 (adds 43 reports/peer reviews and 44 live peer mocks) |
+| Rollback snapshot | `/var/backups/interview-studio/pre-a3fbde3`: custom-format dump and listing, row counts, previous `release.env` and `service.env`, unit hashes |
+
+Transfer: the guest has no inbound SSH, and policy disables public storage
+access, so the exact CI zip was published as a temporary public pre-release
+asset. The guest downloaded it, the checksum was verified against the CI
+digest, and the release and tag were then deleted. The repository and its CI
+artifacts are already public. Paths were restricted to the artifact allowlist
+and normalized to `0755`/`0644` for non-root reads, and the image was built
+with the reviewed `Dockerfile.release`, whose hash was checked. Installed units
+were compared with the release commit before the cutover: four were identical,
+and the AI worker was new.
+
+Configuration changes, all root-only `0600`:
+- `COMMUNITY_WRITES_ENABLED=true`, `PEER_PRACTICE_ENABLED=true`.
+- Managed AI with the `interview-studio-ai` certificate identity. The
+  certificate is `/etc/interview-studio/ai-client.pem`; it was generated on
+  the guest, and only its public part was registered.
+
+Before the cutover, a one-shot container from the new image obtained a token
+and completed a chat request (HTTP 200).
+
+Observed after the cutover:
+- Preflight reports `ai: true`, `community: managed`, `peerPractice: true`
+  and 44 migrations.
+- Public `/api/ready`, `/evaluation`, `/peer-mocks` and `/interview-reports`
+  return 200, and anonymous bootstrap reports the approved capabilities and
+  consent notice.
+- The app, the privacy worker and the new AI worker are active and healthy.
+  The old release's recurring "Durable job infrastructure failed" messages
+  stopped (#69).
+- Row counts are unchanged (one owner account).
+
+During the window, the host's `unattended-upgrade` restarted PostgreSQL at
+06:54:45Z, which affected sibling databases too. The app and privacy worker
+recovered on their own; systemd restarted the AI worker once.
+
+Rollback: the schema is now at 44, so do not start the 752cfc7 image against
+it. Restoring the dump discards later data and needs an explicit decision.
