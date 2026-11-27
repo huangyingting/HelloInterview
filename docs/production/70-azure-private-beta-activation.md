@@ -199,3 +199,36 @@ recovered on their own; systemd restarted the AI worker once.
 
 Rollback: the schema is now at 44, so do not start the 752cfc7 image against
 it. Restoring the dump discards later data and needs an explicit decision.
+
+## Release 75f596c (2026-11-27)
+
+Promoted `75f596c509c94abeb3642719737708210be539a5`: the reworked core-loop
+interface ([UX review](../UX-REVIEW-2026-11.md)), exam focus mode, the updated
+privacy notice and landing page, and private-beta Pro access.
+
+| Evidence | Value |
+| --- | --- |
+| Successful Application CI run | `45989588670` |
+| CI artifact | `15194495629`, SHA-256 `05498bab13e8d16fc7210fb84aaed4994d30460859434bb95548e6ab19b4eeaa` (verified locally and on the guest; the temporary transfer release was deleted afterwards) |
+| Runtime image ID | `sha256:5a860eaa33df938cb61eaec12533c76c00199aee33df6970fa859d80fc6deacc` |
+| Application migrations | 44 (unchanged; re-verified by the migrate unit) |
+| Rollback snapshot | `/var/backups/interview-studio/pre-75f596c` |
+
+Configuration changed: `PRIVATE_BETA_PRO_ACCESS=true`. The backfill issued
+the audited `promotion`/`pro-v1` grant (2026-11-27 to 2027-05-26) to 1 of 1
+active accounts.
+
+Observed after the cutover:
+- Preflight is ready.
+- Public `/`, `/privacy`, `/evaluation`, `/peer-mocks`, `/interview-reports`
+  and `/premium/mock` return 200.
+- A real browser shows the new landing copy and a privacy notice that states
+  the live AI processing and peer sharing, with no JavaScript errors.
+- All three containers are healthy on `75f596c`, with no error lines.
+
+`systemctl enable --now` does not restart a running unit, so the AI worker
+briefly stayed on the previous image until an explicit restart. Future
+cutovers restart it explicitly.
+
+Rollback to `a3fbde3` is image-only (same schema): restore `release.env` and
+`service.env` from the snapshot, then restart the three units.
