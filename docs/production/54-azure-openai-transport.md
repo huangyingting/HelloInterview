@@ -32,6 +32,27 @@ Azure requests use the deployment chat-completions route, configured
 shutdown cancellation and response validation. Client capabilities expose only
 configured availability and deployment name.
 
+## Entra ID authentication
+
+Set `AZURE_OPENAI_AUTH=entra` to authenticate with a bearer token for
+`https://cognitiveservices.azure.com/.default` instead of a key. This also works
+for resources with local authentication disabled. `AZURE_OPENAI_API_KEY` must
+then be absent, and exactly one identity must be configured:
+
+| Identity | Settings |
+|---|---|
+| Service principal (secret) | `AZURE_AI_TENANT_ID`, `AZURE_AI_CLIENT_ID`, `AZURE_AI_CLIENT_SECRET` |
+| Service principal (certificate) | `AZURE_AI_TENANT_ID`, `AZURE_AI_CLIENT_ID`, `AZURE_AI_CLIENT_CERTIFICATE`: a PEM with its private key, either base64-encoded or with `\n` escapes |
+| Managed identity | `AZURE_AI_USE_MANAGED_IDENTITY=true`, plus `AZURE_AI_CLIENT_ID` for a user-assigned identity |
+| Azure CLI (operator or local hosts only) | `AZURE_AI_USE_AZURE_CLI=true`, optional `AZURE_AI_TENANT_ID`; reuses an `az login` session |
+
+The identity needs **Cognitive Services OpenAI User** on the resource. Tokens
+are cached until five minutes before expiry and are never logged. The worker
+acquires a token *before* marking an operation as dispatched, so a sign-in
+failure cancels the reservation at zero cost instead of producing an unknown
+outcome. The same endpoint and `gpt-6.1-sol` deployment that the adjacent
+ReadWise project uses were probed on 2026-11-27 through the Azure CLI identity.
+
 ## Evidence
 
 The complete existing AI integration suite runs through an Azure-shaped fixture

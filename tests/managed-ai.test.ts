@@ -139,6 +139,52 @@ test('Azure transport pins deployment, auth, output bounds, validated JSON and m
   assert.equal('model' in (captured?.body as object), false);
 });
 
+test('Entra ID authentication replaces the key with exactly one explicit identity', () => {
+  const entra = (overrides: Record<string, string | undefined>) => settings({ AZURE_OPENAI_API_KEY: undefined, AZURE_OPENAI_AUTH: 'entra', ...overrides });
+  const tenant = '42796c18-ba83-4f04-89ca-ef2e12936e36', client = '492be939-a53c-4c3c-8dfc-2a5c3f4d193d';
+  assert.deepEqual(loadManagedAiConfig(entra({ AZURE_AI_USE_AZURE_CLI: 'true', AZURE_AI_TENANT_ID: tenant }))?.provider.auth, { mode: 'entra', identity: { mode: 'azure-cli', tenantId: tenant } });
+  assert.deepEqual(loadManagedAiConfig(entra({ AZURE_AI_USE_MANAGED_IDENTITY: 'true' }))?.provider.auth, { mode: 'entra', identity: { mode: 'managed-identity' } });
+  assert.deepEqual(loadManagedAiConfig(entra({ AZURE_AI_TENANT_ID: tenant, AZURE_AI_CLIENT_ID: client, AZURE_AI_CLIENT_SECRET: 'fixture-secret' }))?.provider.auth,
+    { mode: 'entra', identity: { mode: 'secret', tenantId: tenant, clientId: client, clientSecret: 'fixture-secret' } });
+  assert.throws(() => loadManagedAiConfig(entra({ AZURE_OPENAI_API_KEY: 'fixture-key', AZURE_AI_USE_AZURE_CLI: 'true' })), /AZURE_OPENAI_API_KEY/);
+  assert.throws(() => loadManagedAiConfig(entra({})), /exactly one/);
+  assert.throws(() => loadManagedAiConfig(entra({ AZURE_AI_USE_AZURE_CLI: 'true', AZURE_AI_USE_MANAGED_IDENTITY: 'true' })), /exactly one/);
+  assert.throws(() => loadManagedAiConfig(entra({ AZURE_AI_TENANT_ID: 'not-a-guid', AZURE_AI_USE_AZURE_CLI: 'true' })), /directory GUID/);
+  assert.throws(() => loadManagedAiConfig(entra({ AZURE_AI_TENANT_ID: tenant, AZURE_AI_CLIENT_ID: client, AZURE_AI_CLIENT_CERTIFICATE: 'bm90IGEgcGVt' })), /PEM/);
+  assert.throws(() => loadManagedAiConfig(settings({ AZURE_AI_USE_AZURE_CLI: 'true' })), /AZURE_OPENAI_AUTH=entra/);
+  assert.throws(() => loadManagedAiConfig(settings({ AZURE_OPENAI_AUTH: 'token' })), /key or entra/);
+});
+
+test('Entra transport sends a bearer token, never a key, and a failed sign-in is a known non-dispatch', async t => {
+  let captured: { apiKey: unknown; authorization: unknown } | undefined;
+  const server = createServer(async (request, response) => {
+    for await (const _chunk of request) { /* drain */ }
+    captured = { apiKey: request.headers['api-key'], authorization: request.headers.authorization };
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ score: 70, strengths: [], improvements: [], summary: 'Entra fixture.' }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const config = loadManagedAiConfig(settings({ AZURE_OPENAI_API_KEY: undefined, AZURE_OPENAI_AUTH: 'entra', AZURE_AI_USE_AZURE_CLI: 'true', AZURE_OPENAI_ENDPOINT: `http://127.0.0.1:${address.port}` }));
+  assert.ok(config);
+  const prompt = config.input.prompts.feedback;
+  const input = {
+    authority: config.input.id, policyHash: digest(encodePayload(config.input, 131072)), model: config.input.model,
+    prompt: { ...prompt, hash: digest(prompt.text) },
+    source: { kind: 'feedback', id: 'attempt-fixture', revision: 0, hash: digest('source'), contentVersion: digest('content') },
+    data: { answer: 'Synthetic saved learner response.' },
+  };
+  const provider = new ManagedAiProvider(config.provider, async () => 'fixture-bearer-token');
+  await provider.prepare();
+  assert.equal((await provider.evaluate(input)).result.kind, 'feedback');
+  assert.deepEqual(captured, { apiKey: undefined, authorization: 'Bearer fixture-bearer-token' });
+  const failing = new ManagedAiProvider(config.provider, async () => { throw new Error('fixture sign-in failure'); });
+  await assert.rejects(failing.prepare(), (error: { status?: number }) => error.status === 503);
+});
+
 test('Azure transport treats malformed, oversized or unavailable provider output as explicit failures', async t => {
   let mode: 'malformed' | 'oversized' | 'unavailable' = 'malformed';
   const server = createServer((_request, response) => {

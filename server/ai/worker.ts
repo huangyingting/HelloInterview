@@ -24,6 +24,7 @@ const completionEvidence = {
 
 export interface ManagedAiProviderClient {
   evaluate: ManagedAiProvider['evaluate'];
+  prepare?: ManagedAiProvider['prepare'];
 }
 
 export class ManagedAiWorker {
@@ -62,6 +63,7 @@ export class ManagedAiWorker {
     let dispatched = false;
     try {
       const prepared = await this.inputs.prepare(this.usage, this.jobs, admission.owner, operation.id);
+      await this.provider.prepare?.();
       await this.usage.markNativeDispatched(this.db, operation, dispatchedEvidence);
       dispatched = true;
       await this.jobs.assertReservedAiClaim(this.usage, claim, signal);

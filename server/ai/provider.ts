@@ -4,6 +4,7 @@ import { managedAiResultSchema, type ManagedAiResult } from './schema';
 import { HttpError } from '../http-error';
 import { digest, encodePayload } from '../jobs/schema';
 import { inputEnvelopeSchema } from '../usage/schema';
+import { entraTokenProvider, type TokenProvider } from './entra';
 
 const responseSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string().min(1).max(12000) }) })).min(1),
@@ -66,7 +67,30 @@ async function boundedJson(response: Response): Promise<unknown> {
 }
 
 export class ManagedAiProvider {
-  constructor(private readonly config: ManagedAiConfig['provider']) {}
+  private readonly token: TokenProvider | null;
+  constructor(private readonly config: ManagedAiConfig['provider'], token?: TokenProvider) {
+    this.token = config.auth.mode === 'entra' ? token ?? entraTokenProvider(config.auth.identity) : null;
+  }
+
+  /** Acquires credentials before dispatch, so a sign-in failure is a known non-dispatch rather than an unknown outcome. */
+  async prepare() {
+    if (this.config.auth.mode === 'entra') {
+      try {
+        await this.token!();
+      } catch {
+        throw new HttpError(503, 'The managed AI Entra ID credential could not provide a token; nothing was sent.');
+      }
+    }
+  }
+
+  private async authorization(): Promise<Record<string, string>> {
+    if (this.config.auth.mode === 'key') return { 'api-key': this.config.auth.apiKey };
+    try {
+      return { Authorization: `Bearer ${await this.token!()}` };
+    } catch {
+      throw new ManagedAiProviderError('unavailable', 'The managed AI Entra ID credential could not provide a token.');
+    }
+  }
 
   async evaluate(input: unknown, signal?: AbortSignal): Promise<{
     result: ManagedAiResult;
@@ -82,6 +106,7 @@ export class ManagedAiProvider {
       ],
     };
     let response: Response;
+    const headers = { 'Content-Type': 'application/json', ...await this.authorization() };
     const timeout = AbortSignal.timeout(this.config.timeoutMs);
     try {
       response = await fetch(
@@ -89,7 +114,7 @@ export class ManagedAiProvider {
         {
           method: 'POST',
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-          headers: { 'Content-Type': 'application/json', 'api-key': this.config.apiKey },
+          headers,
           body: JSON.stringify(body),
         },
       );
