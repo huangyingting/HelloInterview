@@ -163,16 +163,20 @@ Every roadmap item is implemented; see
   calibration once enough outcomes exist), anonymous asynchronous peer review
   (independent labels with consent), and an AI-assisted coding simulator.
 
-Desk research on public candidate evidence
-([report](research/desk-research-2026-11.md)) leans toward all four
-validation hypotheses. It is secondary, self-selected evidence, so the roadmap
-is unchanged and the primary interviews are still required.
+Validation (2026-11-27): desk research on public candidate evidence
+([report](research/desk-research-2026-11.md)), plus 20 first-person candidate
+accounts coded with the interview guide's template
+([accounts](research/interviews.md)), which the owner accepted in place of live
+interviews. Result: 3 of 4 hypotheses supported, 1 inconclusive (willingness
+to pay) and none contradicted, so the roadmap stands. The evidence is public
+and self-selected; three to five live interviews on pricing and trust would
+close the remaining gap.
 
 Live peer mocks shipped on 2026-11-27, gated by `PEER_PRACTICE_ENABLED`.
 
-Still open: the primary candidate interviews
-([guide](research/candidate-interview-guide.md)), independent human labels at
-volume, and the production approval gates in #10 and #12.
+Still open: independent human labels at volume, and the operational items
+that follow the owner approvals recorded in
+[production/70-owner-approvals.md](production/70-owner-approvals.md).
 
 ## Success metrics
 
