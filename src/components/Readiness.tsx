@@ -5,7 +5,7 @@ import type { MockSession, Target } from '../../shared/types';
 import { Link } from '../navigation';
 import { Badge } from './primitives';
 
-const tones: Record<ReadinessStatus, string> = { 'no-evidence': '', gathering: '', 'not-yet': 'hard', inconsistent: 'amber', reliable: 'green' };
+const tones: Record<ReadinessStatus, string> = { 'no-evidence': '', gathering: '', 'not-yet': 'fail', inconsistent: 'amber', reliable: 'pass' };
 
 export function TargetReadiness({ target, mocks }: { target: Target; mocks: MockSession[] }) {
   const { readiness, daysLeft, next } = targetReadiness(target, mocks);

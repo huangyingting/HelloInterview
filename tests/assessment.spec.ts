@@ -40,6 +40,28 @@ test('a mock interview probes the missing signal and reports quoted evidence aga
   await expect(evidence.locator('article')).toHaveCount(4);
   await expect(evidence.locator('blockquote').filter({ hasText: 'The API is POST /links' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mock-assessment-report.png'), fullPage: true });
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    const ratios = await page.evaluate(() => {
+      const channels = (color: string) => {
+        const values = color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        return color.startsWith('color(') ? values : values.map(value => value / 255);
+      };
+      const luminance = (color: string) => {
+        const [r, g, b] = channels(color).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        return .2126 * r + .7152 * g + .0722 * b;
+      };
+      return ['.badge.pass', '.badge.fail', '.badge.amber'].flatMap(selector => {
+        const element = document.querySelector(selector);
+        if (!element) return [];
+        const style = getComputedStyle(element), a = luminance(style.color), b = luminance(style.backgroundColor);
+        return [{ selector, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) }];
+      });
+    });
+    expect(ratios.map(r => r.selector)).toEqual(expect.arrayContaining(['.badge.pass', '.badge.fail']));
+    for (const result of ratios) expect(result.ratio, `${theme} ${result.selector}`).toBeGreaterThanOrEqual(4.5);
+  }
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
 
   await page.goto('/premium/mock');
   await expect(page.locator('.premium-archive').first()).toContainText(/the bar|No evidence/);

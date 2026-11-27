@@ -1950,3 +1950,6 @@ button:hover,a:hover { color: var(--accent); }
 .assistant-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .assistant-log li { padding: 10px 14px; border-radius: var(--radius); background: var(--surface-soft); }
 .assistant-log li.candidate { border-left: 3px solid var(--accent); }
+.badge.pass { color: #2c6a3b; background: color-mix(in srgb,#4f9a62 15%,var(--surface)); }
+.badge.fail { color: var(--error); background: color-mix(in srgb,var(--error) 11%,var(--surface)); }
+:root[data-theme="dark"] .badge.pass { color: #95d6a4; background: color-mix(in srgb,#4f9a62 22%,var(--surface)); }

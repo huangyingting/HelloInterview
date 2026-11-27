@@ -5,7 +5,7 @@ import type { Assessment, BarRating, MockSession } from '../../shared/types';
 import { Link } from '../navigation';
 import { Badge } from './primitives';
 
-const tones: Record<BarRating, string> = { insufficient: 'hard', below: 'hard', approaching: 'amber', at: 'green', above: 'green' };
+const tones: Record<BarRating, string> = { insufficient: 'fail', below: 'fail', approaching: 'amber', at: 'pass', above: 'pass' };
 
 export function RatingBadge({ rating }: { rating: BarRating }) {
   return <Badge tone={tones[rating]}>{ratingLabels[rating]}</Badge>;

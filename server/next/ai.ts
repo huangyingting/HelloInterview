@@ -134,6 +134,22 @@ export async function managedAiOperation(request: Request, id: string) {
     await assertAccountSession(db, session, false, activeStatus);
     const status = await ai.jobs.ownedStatus(session.userId, ownedOperationId);
     const operation = await ai.jobs.operation(ownedOperationId);
+    const published = operation.receipt;
+    if (operation.completedAt && published?.status === 'published') {
+      // A completed intent is no longer a live reservation binding; its owned receipt is the result.
+      await assertAccountSession(db, session, false, activeStatus);
+      return {
+        operationId: ownedOperationId,
+        kind: typeof published.kind === 'string' ? published.kind : null,
+        state: 'completed' as const,
+        createdAt: status.createdAt,
+        completedAt: status.completedAt,
+        result: {
+          sourceId: typeof published.sourceId === 'string' ? published.sourceId : null,
+          revision: typeof published.revision === 'number' ? published.revision : null,
+        },
+      };
+    }
     const usage = await ai.usage.assertNativeOperation(operation);
     await assertAccountSession(db, session, false, activeStatus);
     const state = usage.state === 'consumed' && operation.completedAt ? 'completed'

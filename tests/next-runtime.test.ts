@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { loadManagedAiConfig } from '../server/ai/config';
+import { ManagedAiWorker } from '../server/ai/worker';
+import { digest, encodePayload } from '../server/jobs/schema';
 import Stripe from 'stripe';
 import { GET as bootstrap } from '../app/api/bootstrap/route';
 import { GET as health } from '../app/api/health/route';
@@ -1806,6 +1809,36 @@ test('Next.js health, readiness, Prisma transactions and visitor bootstrap use t
     { headers: { Cookie: accountCookies } },
   ), { params: Promise.resolve({ id: queuedAi.operationId }) });
   assert.equal((await cancelledAiStatus.json()).state, 'cancelled');
+  const completedRequest = await evaluateAttemptRoute(new Request(
+    `https://studio.fixture/api/attempts/${aiAttempt.id}/evaluate`,
+    {
+      method: 'POST',
+      headers: { Cookie: accountCookies, 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ ...aiBody, requestId: randomUUID() }),
+    },
+  ), { params: Promise.resolve({ id: aiAttempt.id }) });
+  const completedQueued = await completedRequest.json();
+  assert.equal(completedRequest.status, 202);
+  const statusWorker = await ManagedAiWorker.open(db, loadManagedAiConfig()!, {
+    async evaluate() {
+      const result = { kind: 'feedback' as const, output: { score: 64, strengths: ['Synthetic.'], improvements: ['Synthetic.'], summary: 'Synthetic completion.' } };
+      return { result, resultHash: digest(encodePayload(result)), actualCostMicros: 5 };
+    },
+  });
+  try {
+    assert.equal((await statusWorker.processNext())?.state, 'completed');
+  } finally {
+    await statusWorker.close();
+  }
+  const completedStatus = await aiOperationRoute(new Request(
+    `https://studio.fixture/api/ai/operations/${completedQueued.operationId}`,
+    { headers: { Cookie: accountCookies } },
+  ), { params: Promise.resolve({ id: completedQueued.operationId }) });
+  assert.equal(completedStatus.status, 200);
+  const completedBody = await completedStatus.json();
+  assert.equal(completedBody.state, 'completed');
+  assert.equal(completedBody.kind, 'feedback');
+  assert.equal(completedBody.result.sourceId, aiAttempt.id);
   for (let index = 0; index < 10; index += 1) {
     await db.prepare(`INSERT INTO support(id,user_id,email,body,created_at)
       VALUES(?,?,?,?,?)`).run(`next-owned-support-${index}`, authOwner, 'next-auth-owner@example.test',
