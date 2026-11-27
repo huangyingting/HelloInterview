@@ -163,10 +163,16 @@ Every roadmap item is implemented; see
   calibration once enough outcomes exist), anonymous asynchronous peer review
   (independent labels with consent), and an AI-assisted coding simulator.
 
-Still open: candidate interviews
+Desk research on public candidate evidence
+([report](research/desk-research-2026-11.md)) leans toward all four
+validation hypotheses. It is secondary, self-selected evidence, so the roadmap
+is unchanged and the primary interviews are still required.
+
+Live peer mocks shipped on 2026-11-27, gated by `PEER_PRACTICE_ENABLED`.
+
+Still open: the primary candidate interviews
 ([guide](research/candidate-interview-guide.md)), independent human labels at
-volume, live (synchronous) peer mocks, and the production approval gates in
-#10 and #12.
+volume, and the production approval gates in #10 and #12.
 
 ## Success metrics
 
