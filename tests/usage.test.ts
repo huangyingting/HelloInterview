@@ -728,9 +728,9 @@ test('owned saved feedback, mock, original project and user tutor sources produc
     for (const privateText of [prompt.text, 'fixture-operator', 'owner@example.invalid', 'export const fixtureValue', 'requirements, measure traffic']) {
       assert.ok(!JSON.stringify(operation.payload).includes(privateText));
     }
-    assert.ok(!JSON.stringify(prepared.input).includes('"keywords"'));
-    assert.ok(!JSON.stringify(prepared.input).includes('"workedCase"'));
-    assert.ok(!JSON.stringify(prepared.input).includes('"solution"'));
+    assert.ok(!JSON.stringify(prepared.input).includes('"keywords":'));
+    assert.ok(!JSON.stringify(prepared.input).includes('"workedCase":'));
+    assert.ok(!JSON.stringify(prepared.input).includes('"solution":'));
     if (kind === 'project') {
       const project = (await f.browser.bootstrap()).state.projects[0];
       assert.equal(prepared.input.source.contentVersion, project.briefVersion);

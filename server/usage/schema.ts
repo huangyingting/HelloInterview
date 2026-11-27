@@ -51,7 +51,9 @@ export const budgetRowSchema = z.object({
   reserved: z.coerce.number().pipe(amount), consumed: z.coerce.number().pipe(amount),
 });
 
-export const sandboxInputPolicy = 'sandbox-ai-input-v1' as const;
+export const sandboxInputPolicy = 'sandbox-ai-input-v2' as const;
+/** Retained snapshots under earlier policies are rejected explicitly, never reinterpreted. */
+export const retiredInputPolicies = ['sandbox-ai-input-v1'] as const;
 const modelSchema = z.strictObject({ id: identifier, revision: identifier });
 const promptSchema = z.strictObject({ version: identifier, text: z.string().min(1).max(8000) });
 export const inputPolicySchema = z.strictObject({
@@ -74,7 +76,7 @@ export const inputEnvelopeSchema = z.strictObject({
 });
 export const inputRowSchema = z.object({
   id: z.uuid(), owner_ref: z.uuid(), user_id: z.uuid().nullable(), request_key: z.uuid(),
-  request_payload: z.string(), request_hash: fingerprint, policy_id: z.literal(sandboxInputPolicy),
+  request_payload: z.string(), request_hash: fingerprint, policy_id: z.enum([sandboxInputPolicy, ...retiredInputPolicies]),
   reservation_id: z.uuid(), kind: z.enum(usageKinds), source_id: identifier,
   source_revision: z.number().int().nonnegative(), source_hash: fingerprint,
   input_hash: fingerprint, payload: z.string().nullable(), created_at: z.date(),

@@ -1913,3 +1913,4 @@ button:hover,a:hover { color: var(--accent); }
 .mock-board { padding: 26px; margin-top: 24px; }
 .mock-board>.fine-print { margin: 6px 0 14px; }
 .mock-board-summary { white-space: pre-line; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+.assessment-rationale { margin-top: 6px; font-size: 13px; color: var(--muted); font-style: italic; }

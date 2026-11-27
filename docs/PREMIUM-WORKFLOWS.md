@@ -56,10 +56,18 @@ quote or its absence, and a lesson and a quiz), evidence for every dimension,
 and changes since the previous completed session with the same rubric and
 level. Legacy sessions keep their original report.
 
-The assessment is a local evidence check, not AI. It is not a prediction of any
-company's decision. Turns graded by managed AI also receive the local
-assessment. An AI-judged rubric assessment needs a newly reviewed input policy
-version: `sandbox-ai-input-v1` prompts are immutable. Optional `assessment`
+Without managed AI, the assessment is a local evidence check, labeled "not AI".
+With managed AI (input policy `sandbox-ai-input-v2`), the examiner prompt
+receives the rubric brief for the target level: each dimension's expectation,
+failure pattern and signals. It returns a rating, up to two verbatim quotes and
+a one-sentence rationale per dimension. The server (`verifyJudgedAssessment`)
+keeps only quotes it finds in the candidate's own text (whitespace and
+typographic quotes normalized, at least eight characters). It drops ratings
+without a verified quote to `insufficient`, ignores unknown dimensions, and
+computes the verdict itself. An AI-judged interview credits each dimension with
+its best evidence-backed rating across turns. Neither judge predicts any
+company's decision. Practice attempts and project reviews carry the same kind
+of assessment; projects use the `ai-collaboration-v1` rubric. Optional `assessment`
 fields are forward-compatible. Rolling back to a build without them would
 reject stored sessions under the strict state schema, so roll forward instead.
 

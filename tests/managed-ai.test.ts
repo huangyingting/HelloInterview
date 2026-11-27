@@ -91,7 +91,11 @@ test('managed AI configuration is explicit, immutable and never infers pricing o
   assert.equal(config.input.model.id, 'fixture-deployment');
   assert.equal(config.input.model.revision, 'fixture-model-revision');
   assert.equal(config.usage.ownerConcurrency, 1);
-  assert.equal(config.costCeilingMicros, 67936);
+  assert.equal(config.costCeilingMicros, 73536);
+  assert.equal(config.input.id, 'sandbox-ai-input-v2');
+  assert.deepEqual(Object.values(config.input.prompts).map(prompt => prompt.version), ['managed-ai-tutor-v2', 'managed-ai-examiner-v2', 'managed-ai-examiner-v2', 'managed-ai-project-v2']);
+  assert.match(config.input.prompts.mock.text, /verbatim/);
+  assert.match(config.input.prompts.mock.text, /no credit/);
 });
 
 test('Azure transport pins deployment, auth, output bounds, validated JSON and measured token cost', async t => {
@@ -135,7 +139,7 @@ test('Azure transport pins deployment, auth, output bounds, validated JSON and m
   assert.equal(result.actualCostMicros, 20);
   assert.equal(captured?.apiKey, 'fixture-key');
   assert.equal(captured?.url, '/openai/deployments/fixture-deployment/chat/completions?api-version=2025-04-01-preview');
-  assert.equal((captured?.body as { max_completion_tokens: number }).max_completion_tokens, 1200);
+  assert.equal((captured?.body as { max_completion_tokens: number }).max_completion_tokens, 4000);
   assert.equal('model' in (captured?.body as object), false);
 });
 
@@ -264,6 +268,40 @@ test('managed AI worker publishes validated feedback, measured cost and queue co
   const operation = await f.worker.jobs.operation(intent.operationId);
   assert.equal(operation.completedAt !== null, true);
   assert.equal(operation.receipt?.status, 'published');
+});
+
+test('published AI judgements are verified against the saved answer and the examiner receives the level rubric', async t => {
+  let sent: { rubric?: { id: string; level: string; dimensions: { id: string; expectation: string }[] } } | undefined;
+  const f = await fixture(t, {
+    async evaluate(input) {
+      sent = (input as { data: typeof sent }).data;
+      const result = {
+        kind: 'feedback' as const,
+        output: {
+          score: 61, strengths: ['Names an allocation invariant.'], improvements: ['Quantify the read load.'], summary: 'Synthetic judged feedback.',
+          assessment: { dimensions: [
+            { id: 'solution', rating: 'at' as const, evidence: ['a durable redirect lookup'], rationale: 'Names the lookup path.' },
+            { id: 'depth', rating: 'above' as const, evidence: ['multi-region active-active replication'], rationale: 'Fabricated evidence.' },
+          ] },
+        },
+      };
+      return { result, resultHash: digest(encodePayload(result)), actualCostMicros: 100 };
+    },
+  });
+  const intent = await f.worker.inputs.enqueue(f.worker.usage, f.worker.jobs, f.request, f.aiConfig.costCeilingMicros);
+  assert.deepEqual(await f.worker.processNext(), { state: 'completed', operationId: intent.operationId });
+  assert.equal(sent?.rubric?.id, 'design-v1');
+  assert.equal(sent?.rubric?.level, 'Senior');
+  assert.equal(sent?.rubric?.dimensions.length, 4);
+  const assessment = (await f.browser.bootstrap()).state.attempts.find(value => value.id === f.attempt.id)?.feedback?.assessment;
+  assert.equal(assessment?.judge, 'ai');
+  assert.deepEqual(assessment?.dimensions.map(d => [d.id, d.rating, d.evidence]), [
+    ['navigation', 'insufficient', []],
+    ['solution', 'at', ['a durable redirect lookup']],
+    ['depth', 'insufficient', []],
+    ['communication', 'insufficient', []],
+  ]);
+  assert.equal(assessment?.verdict, 'below');
 });
 
 test('provider failure becomes an explicit unknown outcome and never fabricates or releases saved feedback', async t => {

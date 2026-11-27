@@ -233,10 +233,14 @@ export interface DimensionAssessment {
   rating: BarRating;
   signals: string[];
   evidence: string[];
+  /** The examiner's one-sentence reason, when an AI examiner judged this dimension. */
+  rationale?: string;
 }
 export interface Assessment {
   rubric: string;
   level: Level;
+  /** Absent for the local evidence check. */
+  judge?: 'ai';
   verdict: Exclude<BarRating, 'insufficient'>;
   dimensions: DimensionAssessment[];
 }
@@ -400,6 +404,15 @@ export interface ProjectWorkspace {
   createdAt: string;
   feedback?: Feedback;
   completedAt?: string;
+  /** The in-session assistant conversation, assessed as evidence of how the candidate works with AI. */
+  assistant?: AssistantTurn[];
+}
+export interface AssistantTurn {
+  id: string;
+  role: 'candidate' | 'assistant';
+  text: string;
+  createdAt: string;
+  source?: 'rubric' | 'ai';
 }
 export interface UserState {
   read: string[];

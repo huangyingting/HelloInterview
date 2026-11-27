@@ -1,5 +1,5 @@
 import { rubricById, rubricFor, type Rubric, type RubricDimension, type RubricSignal } from './rubrics';
-import type { Assessment, BarRating, DimensionAssessment, Level, MockSession, Problem, Whiteboard } from './types';
+import type { Assessment, Attempt, BarRating, DimensionAssessment, Level, MockSession, Problem, ProjectWorkspace, Whiteboard } from './types';
 
 const quoteLimit = 240;
 const ratingOrder: BarRating[] = ['insufficient', 'below', 'approaching', 'at', 'above'];
@@ -90,9 +90,52 @@ export function whiteboardText(board?: Whiteboard) {
   const connections = board.edges.map(([from, to]) => label(from) && label(to) ? `${label(from)} → ${label(to)}` : '').filter(Boolean);
   return [`Whiteboard components: ${board.nodes.map(node => node.label).join(', ')}.`, connections.length ? `Whiteboard connections: ${connections.join('; ')}.` : ''].filter(Boolean).join('\n');
 }
+export function attemptEvidenceText(attempt: Pick<Attempt, 'answer' | 'code' | 'nodes' | 'edges'>) {
+  return [attempt.answer, attempt.code, whiteboardText(attempt)].filter(Boolean).join('\n');
+}
+/** The candidate's own words and change in a project: explanation, verification, assistant requests and the patch. */
+export function projectEvidenceText(project: Pick<ProjectWorkspace, 'explanation' | 'verification' | 'assistant'>, patch: string) {
+  const requests = (project.assistant ?? []).filter(turn => turn.role === 'candidate').map(turn => turn.text);
+  return [project.explanation, project.verification, ...requests, patch].filter(Boolean).join('\n');
+}
 export function mockEvidenceText(answer: string, board?: Whiteboard) {
   const drawn = whiteboardText(board);
   return drawn ? `${answer}\n${drawn}` : answer;
+}
+
+export interface JudgedDimension { id: string; rating: BarRating; evidence: string[]; rationale?: string }
+const minimumQuote = 8;
+function normalized(text: string) {
+  return text.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Turns an AI examiner's judgement into an assessment the server can stand
+ * behind: every quote must appear verbatim in the candidate's own text,
+ * unverifiable quotes are dropped, a rating left without evidence earns no
+ * credit, and the verdict is recomputed rather than taken from the model.
+ */
+export function verifyJudgedAssessment(rubric: Rubric, level: Level, judged: JudgedDimension[], evidenceText: string): Assessment {
+  const source = normalized(evidenceText);
+  const dimensions = rubric.dimensions.map(dimension => {
+    const judgement = judged.find(candidate => candidate.id === dimension.id);
+    const evidence = (judgement?.evidence ?? []).map(item => item.trim())
+      .filter(item => item.length >= minimumQuote && source.includes(normalized(item))).slice(0, 2).map(quote);
+    const rating: BarRating = !judgement || !evidence.length || judgement.rating === 'insufficient' ? 'insufficient' : judgement.rating;
+    return { id: dimension.id, rating, signals: [], evidence: rating === 'insufficient' ? [] : evidence,
+      ...(judgement?.rationale?.trim() ? { rationale: judgement.rationale.trim().slice(0, 400) } : {}) };
+  });
+  return { rubric: rubric.id, level, judge: 'ai', verdict: verdictFor(dimensions), dimensions };
+}
+
+/** An AI-judged interview credits each dimension with its best evidence-backed rating from any turn. */
+function mergeJudged(rubric: Rubric, level: Level, assessments: Assessment[]): Assessment {
+  const dimensions = rubric.dimensions.map(dimension => assessments
+    .map(assessment => assessment.dimensions.find(d => d.id === dimension.id))
+    .filter((d): d is DimensionAssessment => !!d)
+    .sort((a, b) => ratingOrder.indexOf(b.rating) - ratingOrder.indexOf(a.rating))[0]
+    ?? { id: dimension.id, rating: 'insufficient' as const, signals: [], evidence: [] });
+  return { rubric: rubric.id, level, judge: 'ai', verdict: verdictFor(dimensions), dimensions };
 }
 
 /** Signals accumulate across an interview, so the session is assessed over every saved answer. */
@@ -100,6 +143,8 @@ export function sessionAssessment(problem: Problem, session: Pick<MockSession, '
   if (!session.turns.length || session.turns.some(turn => !turn.feedback.assessment)) return null;
   const rubric = rubricById(session.turns[0].feedback.assessment!.rubric);
   if (!rubric) return null;
+  const assessments = session.turns.map(turn => turn.feedback.assessment!);
+  if (assessments.every(assessment => assessment.judge === 'ai' && assessment.rubric === rubric.id)) return mergeJudged(rubric, session.level, assessments);
   return assessEvidence(problem, session.level, mockEvidenceText(session.turns.map(turn => turn.answer).join('\n'), session.turns[session.turns.length - 1].board), rubric);
 }
 

@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type { Capability } from '../../shared/access';
 import { companies, getTrack, levels, problems, quizQuestions, quizTopics, tracks } from '../../shared/catalog';
 import { assessAnswer, courseCompletion } from '../../shared/domain';
-import { assessEvidence, mockEvidenceText, sessionAssessment } from '../../shared/assessment';
+import { assessEvidence, attemptEvidenceText, mockEvidenceText, projectEvidenceText, sessionAssessment } from '../../shared/assessment';
+import { aiCollaborationRubric } from '../../shared/rubrics';
 import { courses } from '../../shared/courses';
 import {
   chooseQuestions,
@@ -396,7 +397,7 @@ export async function evaluateAttempt(request: Request, id: string, input: unkno
     if (answer.trim().length < 30) {
       throw new HttpError(400, 'Add at least 30 characters of explanation or code before requesting feedback.');
     }
-    const feedback = assessAnswer(problem, answer);
+    const feedback = { ...assessAnswer(problem, answer), assessment: assessEvidence(problem, attempt.level, attemptEvidenceText(attempt)) };
     const state = await states.mutate(session.userId, savedState => {
       const saved = savedState.attempts.find(candidate => candidate.id === attempt.id);
       if (!saved || JSON.stringify(saved) !== JSON.stringify(attempt)) {
@@ -818,8 +819,9 @@ export async function reviewProject(request: Request, id: string, input: unknown
     }
     const problem = problems.find(candidate => candidate.id === project.problemId);
     if (!problem) throw new Error('The saved project task is unavailable.');
-    const feedback = assessAnswer(problem,
-      `Explanation:\n${project.explanation}\nVerification:\n${project.verification}\nChanges:\n${patch}`);
+    const feedback = { ...assessAnswer(problem,
+      `Explanation:\n${project.explanation}\nVerification:\n${project.verification}\nChanges:\n${patch}`),
+    assessment: assessEvidence(problem, 'Senior', projectEvidenceText(project, patch), aiCollaborationRubric) };
     if (!project.completedAt) state.recognition += 5;
     project.feedback = feedback;
     project.completedAt = new Date().toISOString();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assessEvidence, failingDimensions, mockEvidenceText, rateSignals, sessionAssessment, verdictFor, whiteboardText } from '../shared/assessment';
+import { assessEvidence, failingDimensions, mockEvidenceText, rateSignals, sessionAssessment, verdictFor, verifyJudgedAssessment, whiteboardText } from '../shared/assessment';
 import { levels, practiceTracks, problems, quizTopics, tracks } from '../shared/catalog';
 import { emptyState } from '../shared/domain';
 import { nextMockQuestion } from '../shared/premium';
@@ -134,4 +134,39 @@ test('whiteboard components and connections become quotable solution-design evid
   assert.ok(drawn.evidence.some(quote => quote.startsWith('Whiteboard components:')));
   const turn: MockTurn = { question: 'q', focus: -1, answer: spoken, board, feedback: { source: 'rubric', score: 0, strengths: [], improvements: [], summary: 's', assessment: assessEvidence(problem, 'Senior', spoken) } };
   assert.ok(sessionAssessment(problem, { level: 'Senior', turns: [turn] })!.dimensions.find(d => d.id === 'solution')!.signals.includes('components'));
+});
+
+test('AI judgements keep only verbatim quotes, earn no credit without them, and never set their own verdict', () => {
+  const problem = problems.find(p => p.id === 'short-links')!, rubric = rubricFor(problem.track);
+  const answer = 'Users can create a link and resolve it; I assume 10k reads per second.\nThe API is POST /links and a table stores codes.';
+  const judged = verifyJudgedAssessment(rubric, 'Senior', [
+    { id: 'navigation', rating: 'above', evidence: ['users can   create a link', 'we handle a billion users globally'], rationale: 'Scopes the core flow and scale.' },
+    { id: 'solution', rating: 'at', evidence: ['The API is POST /links'] },
+    { id: 'depth', rating: 'above', evidence: ['sharding with consistent hashing'] },
+    { id: 'communication', rating: 'insufficient', evidence: ['I assume 10k reads per second'] },
+    { id: 'invented', rating: 'above', evidence: ['The API is POST /links'] },
+  ], answer);
+  assert.equal(judged.judge, 'ai');
+  assert.deepEqual(judged.dimensions.map(d => d.id), rubric.dimensions.map(d => d.id));
+  const byId = Object.fromEntries(judged.dimensions.map(d => [d.id, d]));
+  assert.deepEqual(byId.navigation.evidence, ['users can   create a link']);
+  assert.equal(byId.navigation.rating, 'above');
+  assert.equal(byId.navigation.rationale, 'Scopes the core flow and scale.');
+  assert.equal(byId.depth.rating, 'insufficient');
+  assert.deepEqual(byId.depth.evidence, []);
+  assert.equal(byId.communication.rating, 'insufficient');
+  assert.deepEqual(byId.communication.evidence, []);
+  assert.equal(judged.verdict, 'below');
+  assert.equal(verifyJudgedAssessment(rubric, 'Senior', [], answer).dimensions.every(d => d.rating === 'insufficient'), true);
+  assert.equal(verifyJudgedAssessment(rubric, 'Senior', [{ id: 'solution', rating: 'at', evidence: ['POST'] }], answer).dimensions[1].rating, 'insufficient');
+
+  const turn = (assessment: typeof judged): MockTurn => ({ question: 'q', focus: -1, answer, feedback: { source: 'ai', score: 50, strengths: [], improvements: [], summary: 's', assessment } });
+  const later = { ...judged, dimensions: judged.dimensions.map(d => d.id === 'depth' ? { ...d, rating: 'at' as const, evidence: ['The API is POST /links'] } : d.id === 'navigation' ? { ...d, rating: 'below' as const } : d) };
+  const merged = sessionAssessment(problem, { level: 'Senior', turns: [turn(judged), turn(later)] })!;
+  assert.equal(merged.judge, 'ai');
+  assert.equal(merged.dimensions.find(d => d.id === 'navigation')!.rating, 'above');
+  assert.equal(merged.dimensions.find(d => d.id === 'depth')!.rating, 'at');
+  assert.equal(merged.verdict, 'approaching');
+  const mixed = sessionAssessment(problem, { level: 'Senior', turns: [turn(judged), { ...turn(judged), feedback: { ...turn(judged).feedback, assessment: assessEvidence(problem, 'Senior', answer) } }] })!;
+  assert.equal(mixed.judge, undefined);
 });

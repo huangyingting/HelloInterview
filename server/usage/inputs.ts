@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { problems } from '../../shared/catalog';
-import { assessEvidence, mockEvidenceText, sessionAssessment, whiteboardText } from '../../shared/assessment';
+import { assessEvidence, attemptEvidenceText, mockEvidenceText, projectEvidenceText, sessionAssessment, verifyJudgedAssessment, whiteboardText } from '../../shared/assessment';
+import { aiCollaborationRubric, rubricBrief, rubricFor, type Rubric } from '../../shared/rubrics';
 import { emptyState } from '../../shared/domain';
 import { examTurnFields, mockTurnProblem, nextMockQuestion, projectPatch, sourcePathIssue, startExamTurn } from '../../shared/premium';
-import type { PracticeProblem, Problem } from '../../shared/types';
+import type { Feedback, Level, PracticeProblem, Problem } from '../../shared/types';
 import type { Capability } from '../../shared/access';
 import { managedAiResultSchema, type ManagedAiResult } from '../ai/schema';
 import type { Database } from '../db/connection';
@@ -23,6 +24,15 @@ const fields = { tutor: 'chat', feedback: 'attempts', mock: 'mocks', project: 'p
 const permissions: Record<InputRequest['kind'], Capability> = { tutor: 'tutor.premium.use', feedback: 'practice.premium.create',
   mock: 'mock.create', project: 'project.create' };
 type InputRow = z.infer<typeof inputRowSchema>;
+type AiFeedback = Extract<ManagedAiResult, { kind: 'feedback' }>['output'];
+
+/** AI feedback whose rubric judgement is verified against the candidate's text; without one, the local check applies. */
+function judgedFeedback(output: AiFeedback, rubric: Rubric, level: Level, evidenceText: string, problem: Problem | null): Feedback {
+  const { assessment: judgement, ...feedback } = output;
+  const assessment = judgement ? verifyJudgedAssessment(rubric, level, judgement.dimensions, evidenceText)
+    : problem ? assessEvidence(problem, level, evidenceText, rubric) : undefined;
+  return { ...feedback, source: 'ai', ...(assessment ? { assessment } : {}) };
+}
 function brief(problem: Problem): PracticeProblem {
   const { keywords: _keywords, workedCase: _case, solution: _solution, ...value } = problem;
   return value;
@@ -89,7 +99,8 @@ export class SandboxInputs {
       }
       contentVersion = project.briefVersion;
       data = { exercise: project.brief, explanation: project.explanation, patch,
-        verification: project.verification, verificationKind: 'user-reported-not-server-executed', level: 'Senior' };
+        verification: project.verification, verificationKind: 'user-reported-not-server-executed', level: 'Senior',
+        rubric: rubricBrief(aiCollaborationRubric, 'Senior') };
     } else {
       const problemId = request.kind === 'feedback' ? state.attempts[0].problemId : state.mocks[0].problemId;
       const problem = problems.find(problem => problem.id === problemId);
@@ -101,7 +112,9 @@ export class SandboxInputs {
           throw new HttpError(400, 'Save at least 30 characters of explanation or code before preparing feedback.');
         }
         data = { exercise: brief(problem), level: attempt.level, answer: attempt.answer, code: attempt.code,
-          nodes: attempt.nodes.map(node => ({ id: node.id, label: node.label })), edges: attempt.edges };
+          nodes: attempt.nodes.map(node => ({ id: node.id, label: node.label })), edges: attempt.edges,
+          ...(attempt.nodes.length ? { whiteboard: whiteboardText(attempt) } : {}),
+          rubric: rubricBrief(rubricFor(problem.track), attempt.level) };
       } else {
         const mock = state.mocks[0];
         if (mock.completedAt || ![3, 5].includes(mock.length) || mock.turns.length >= mock.length ||
@@ -112,7 +125,8 @@ export class SandboxInputs {
         data = { exercise: brief(mockTurnProblem(problem, mock)), level: mock.level, company: mock.company,
           question: mock.question, answer: mock.draft, turn: mock.turns.length,
           previousResponses: mock.turns.map(turn => ({ question: turn.question, answer: turn.answer })),
-          ...(mock.board?.nodes.length ? { whiteboard: whiteboardText(mock.board) } : {}) };
+          ...(mock.board?.nodes.length ? { whiteboard: whiteboardText(mock.board) } : {}),
+          rubric: rubricBrief(rubricFor(problem.track), mock.level) };
       }
     }
     const prompt = this.policy.prompts[request.kind];
@@ -124,7 +138,11 @@ export class SandboxInputs {
     return { payload, hash, inputHash: digest(payload) };
   }
   private row(value: unknown) {
-    const row = inputRowSchema.parse(value), command = inputCommandSchema.parse(JSON.parse(row.request_payload));
+    const row = inputRowSchema.parse(value);
+    if (row.policy_id !== this.policy.id) {
+      throw new HttpError(409, 'This private input was captured under a retired model/prompt policy; reconcile it instead of reinterpreting it.');
+    }
+    const command = inputCommandSchema.parse(JSON.parse(row.request_payload));
     const request = command.request;
     if (row.owner_ref !== request.owner || row.request_key !== request.key || row.kind !== request.kind ||
       row.source_id !== request.sourceId || row.source_revision !== request.expectedRevision || row.policy_id !== this.policy.id ||
@@ -227,7 +245,9 @@ export class SandboxInputs {
             throw new HttpError(409, 'The saved practice attempt changed before managed AI publication.');
           }
           if (!attempt.completed) state.recognition += 5;
-          attempt.feedback = { ...result.output, source: 'ai' };
+          const problem = problems.find(value => value.id === attempt.problemId);
+          if (!problem) throw new Error('The saved practice exercise is unavailable.');
+          attempt.feedback = judgedFeedback(result.output, rubricFor(problem.track), attempt.level, attemptEvidenceText(attempt), problem);
           attempt.completed = true;
           attempt.revision = saved.row.source_revision + 1;
           revision = attempt.revision;
@@ -242,7 +262,7 @@ export class SandboxInputs {
             question: mock.question,
             focus: mock.focus,
             answer: mock.draft,
-            feedback: { ...result.output, source: 'ai', assessment: assessEvidence(problem, mock.level, mockEvidenceText(mock.draft, mock.board)) },
+            feedback: judgedFeedback(result.output, rubricFor(problem.track), mock.level, mockEvidenceText(mock.draft, mock.board), problem),
             ...examTurnFields(mock),
             ...(mock.board ? { board: structuredClone(mock.board) } : {}),
           });
@@ -264,7 +284,8 @@ export class SandboxInputs {
             throw new HttpError(409, 'The saved project changed before managed AI publication.');
           }
           if (!project.completedAt) state.recognition += 5;
-          project.feedback = { ...result.output, source: 'ai' };
+          const problem = problems.find(value => value.id === project.problemId) ?? null;
+          project.feedback = judgedFeedback(result.output, aiCollaborationRubric, 'Senior', projectEvidenceText(project, projectPatch(project.files)), problem);
           project.completedAt = new Date().toISOString();
           project.revision += 1;
           revision = project.revision;

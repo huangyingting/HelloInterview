@@ -401,6 +401,102 @@ export const rubrics: Rubric[] = [
   },
 ];
 
+/** Project workbench reviews: how a candidate works with an AI assistant, not only the final code. */
+export const aiCollaborationRubric: Rubric = {
+  id: 'ai-collaboration-v1',
+  title: 'AI-assisted coding',
+  tracks: [],
+  dimensions: [
+    {
+      id: 'decomposition',
+      title: 'Task decomposition',
+      description: 'Breaks the task into steps before delegating any of it.',
+      signals: [
+        { id: 'plan', label: 'States a plan or sequence of steps', terms: ['plan', 'first', 'step', 'then', 'break it', 'split', 'smaller'] },
+        { id: 'scope', label: 'Pins down requirements and acceptance', terms: ['requirement', 'acceptance', 'scope', 'constraint', 'expected behavior', 'expected behaviour'] },
+        { id: 'locate', label: 'Locates the code to change', terms: ['file', 'function', 'module', 'call site', 'entry point'] },
+      ],
+      bar: { Junior: 1, 'Mid-level': 2, Senior: 2, Staff: 3, Manager: 2 },
+      expectations: {
+        Junior: 'States what has to change before asking for code.',
+        'Mid-level': 'Plans the change and its acceptance before delegating.',
+        Senior: 'Plans the change in steps, with acceptance criteria, before delegating any step.',
+        Staff: 'Plans the change, its acceptance and where it lives, and delegates only well-bounded steps.',
+        Manager: 'Frames the task and its acceptance before delegating.',
+      },
+      failure: 'Hands the whole task to the assistant without a plan or acceptance criteria.',
+      probe: 'Before asking the assistant anything: what are the steps, and how will you know each one is done?',
+      remediation: [{ lesson: 'ai-coding/codebase-navigation', quiz: 'codebase-navigation' }],
+    },
+    {
+      id: 'prompting',
+      title: 'Specific requests',
+      description: 'Gives the assistant the context, constraints and examples it needs.',
+      signals: [
+        { id: 'context', label: 'Supplies relevant context', terms: ['given', 'context', 'the current code', 'this function', 'this file', 'existing'] },
+        { id: 'constraints', label: 'States constraints', terms: ['must', 'should not', "don't", 'do not', 'without', 'keep', 'only'] },
+        { id: 'examples', label: 'Gives examples or expected output', terms: ['example', 'expected', 'for instance', 'input', 'returns'] },
+        { id: 'format', label: 'Specifies the shape of the answer', terms: ['signature', 'diff', 'patch', 'return type', 'format'] },
+      ],
+      bar: { Junior: 1, 'Mid-level': 2, Senior: 3, Staff: 3, Manager: 2 },
+      expectations: {
+        Junior: 'Asks for a specific piece of work rather than "fix it".',
+        'Mid-level': 'Gives context and constraints with each request.',
+        Senior: 'Gives context, constraints and expected behavior with each request.',
+        Staff: 'Writes requests that are specific enough to be checked mechanically.',
+        Manager: 'Gives context and constraints with each request.',
+      },
+      failure: 'Vague requests produce plausible code that solves a different problem.',
+      probe: 'Rewrite your last request with the context, the constraints and the expected output.',
+      remediation: [{ lesson: 'ai-coding/introduction', quiz: 'ai-coding-ownership' }],
+    },
+    {
+      id: 'verification',
+      title: 'Verifying assistant output',
+      description: 'Treats assistant output as a draft to test, not an answer.',
+      signals: [
+        { id: 'tests', label: 'Tests the output', terms: ['test', 'assert', 'ran', 'run it', 'passes', 'failed'] },
+        { id: 'review', label: 'Reviews the output line by line', terms: ['reviewed', 'checked', 'read through', 'verified', 'confirmed'] },
+        { id: 'edge-cases', label: 'Checks edge cases', terms: ['edge case', 'empty', 'null', 'boundary', 'overflow', 'duplicate'] },
+        { id: 'rejection', label: 'Rejects or corrects wrong suggestions', terms: ['rejected', 'wrong', 'incorrect', 'did not use', "didn't use", 'hallucinat', 'corrected', 'not what i asked'] },
+      ],
+      bar: { Junior: 1, 'Mid-level': 2, Senior: 3, Staff: 4, Manager: 2 },
+      expectations: {
+        Junior: 'Runs the output against an example.',
+        'Mid-level': 'Tests the output and reviews it before accepting.',
+        Senior: 'Tests, reviews and checks edge cases, and corrects what is wrong.',
+        Staff: 'Verifies systematically and shows where assistant output was rejected or corrected.',
+        Manager: 'Explains how assistant output was checked before it was accepted.',
+      },
+      failure: 'Accepts assistant output because it looks right.',
+      probe: 'How do you know the assistant’s code is correct? Show the test or the line you changed.',
+      remediation: [{ lesson: 'ai-coding/verification', quiz: 'verification' }],
+    },
+    {
+      id: 'ownership',
+      title: 'Ownership of the change',
+      description: 'Explains the final change and why it is right.',
+      signals: [
+        { id: 'change', label: 'Describes the change', terms: ['changed', 'added', 'removed', 'implemented', 'refactor', 'fixed'] },
+        { id: 'rationale', label: 'Explains why', terms: ['because', 'so that', 'to avoid', 'instead of', 'rather than'] },
+        { id: 'risk', label: 'Names a remaining risk', terms: ['risk', 'limitation', 'follow-up', 'not covered', 'todo', 'known issue'] },
+        { id: 'topics', label: "Covers the exercise's core topics", problemTopics: true },
+      ],
+      bar: { Junior: 1, 'Mid-level': 2, Senior: 3, Staff: 3, Manager: 2 },
+      expectations: {
+        Junior: 'Describes what changed.',
+        'Mid-level': 'Describes the change and why it is right.',
+        Senior: "Explains the change, its rationale and a remaining risk, covering the exercise's core topics.",
+        Staff: 'Owns the change as if it were their own code, including its risks and follow-ups.',
+        Manager: 'Explains the change and its risk.',
+      },
+      failure: 'Cannot explain the submitted change without the assistant.',
+      probe: 'Explain this change as if you wrote every line: why is it right, and what is still risky?',
+      remediation: [{ lesson: 'ai-coding/introduction', quiz: 'ai-coding-ownership' }],
+    },
+  ],
+};
+
 export function rubricFor(track: string): Rubric {
   const rubric = rubrics.find(candidate => candidate.tracks.includes(track));
   if (!rubric) throw new Error(`No interview rubric covers the ${track} discipline.`);
@@ -408,7 +504,15 @@ export function rubricFor(track: string): Rubric {
 }
 
 export function rubricById(id: string): Rubric | undefined {
-  return rubrics.find(rubric => rubric.id === id);
+  return id === aiCollaborationRubric.id ? aiCollaborationRubric : rubrics.find(rubric => rubric.id === id);
+}
+
+/** The rubric as the examiner sees it: the level's expectations, failure patterns and signals. */
+export function rubricBrief(rubric: Rubric, level: Level) {
+  return { id: rubric.id, level, dimensions: rubric.dimensions.map(dimension => ({
+    id: dimension.id, title: dimension.title, description: dimension.description,
+    expectation: dimension.expectations[level], failure: dimension.failure, signals: dimension.signals.map(signal => signal.label),
+  })) };
 }
 
 /** Prefer remediation in the exercise's own learning track. */

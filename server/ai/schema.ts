@@ -1,11 +1,21 @@
 import { z } from 'zod';
 
 const text = z.string().trim().min(1).max(4000);
+/** Extra keys a model adds inside the judgement are stripped; the server recomputes the verdict. */
+export const aiJudgementSchema = z.object({
+  dimensions: z.array(z.object({
+    id: z.string().trim().min(1).max(80),
+    rating: z.enum(['insufficient', 'below', 'approaching', 'at', 'above']),
+    evidence: z.array(z.string().trim().max(600)).max(3),
+    rationale: z.string().trim().max(600).optional(),
+  })).max(12),
+});
 export const aiFeedbackSchema = z.strictObject({
   score: z.number().int().min(0).max(100),
   strengths: z.array(z.string().trim().min(1).max(1500)).max(12),
   improvements: z.array(z.string().trim().min(1).max(1500)).max(12),
   summary: text,
+  assessment: aiJudgementSchema.optional(),
 });
 export const aiTutorSchema = z.strictObject({ text });
 export const managedAiResultSchema = z.discriminatedUnion('kind', [

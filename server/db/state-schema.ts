@@ -9,8 +9,8 @@ const rating = z.enum(['insufficient', 'below', 'approaching', 'at', 'above']);
 const assessment = z.strictObject({
   rubric: id, level, verdict: rating.exclude(['insufficient']),
   dimensions: z.array(z.strictObject({
-    id, rating, signals: z.array(id).max(20), evidence: z.array(text.max(1000)).max(3),
-  })).min(1).max(12),
+    id, rating, signals: z.array(id).max(20), evidence: z.array(text.max(1000)).max(3), rationale: text.max(1000).optional(),
+  })).min(1).max(12), judge: z.literal('ai').optional(),
 });
 const board = z.strictObject({
   nodes: z.array(z.strictObject({ id, label: text, x: z.number().finite(), y: z.number().finite() })).max(30),
@@ -75,6 +75,7 @@ export const userStateSchema: z.ZodType<UserState> = z.strictObject({
     brief: projectBrief.optional(), briefVersion: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     revision: z.number().int().nonnegative(), createdAt: text,
     feedback: feedback.optional(), completedAt: text.optional(),
+    assistant: z.array(z.strictObject({ id, role: z.enum(['candidate', 'assistant']), text: text.max(8000), createdAt: text, source: z.enum(['rubric', 'ai']).optional() })).max(40).optional(),
   })).max(20),
 }).superRefine((state, context) => {
   for (const [field, values] of Object.entries(state)) {
