@@ -21,7 +21,7 @@ export function fieldScreen(pathname: string): FieldScreen {
   if (first === 'staff') return 'staff';
   if (['pricing', 'premium'].includes(first)) return 'premium';
   if (['support', 'faq'].includes(first)) return 'support';
-  if (['aboutus', 'privacy', 'terms', 'security'].includes(first)) return 'information';
+  if (['aboutus', 'privacy', 'terms', 'security', 'evaluation'].includes(first)) return 'information';
   return 'other';
 }
 

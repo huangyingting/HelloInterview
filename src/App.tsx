@@ -51,6 +51,7 @@ const CaseReader = lazy(() => import('./screens/Cases').then(module => ({ defaul
 const CodingLibrary = lazy(() => import('./screens/Coding').then(module => ({ default: module.CodingLibrary })));
 const CodingReader = lazy(() => import('./screens/Coding').then(module => ({ default: module.CodingReader })));
 const SandboxBillingPage = lazy(() => import('./screens/Billing').then(module => ({ default: module.SandboxBillingPage })));
+const EvaluationPage = lazy(() => import('./screens/Evaluation').then(module => ({ default: module.EvaluationPage })));
 const StaffPage = lazy(() => import('./screens/Staff').then(module => ({ default: module.StaffPage })));
 
 export function App() {
@@ -63,7 +64,7 @@ export function App() {
   const screenPath=address.detail?JSON.stringify([path,address.detail.kind,address.detail.id,address.detail.track ?? '']):segments[0]==='community'&&segments[1]==='post'?`${path}${location.search}`:path;
   const screenFocus=useScreenFocus(screenPath,data.user?.id,!loading&&!error);
   const isLanding=path==='/'&&!data.user,isAuth=['login','auth','register','invite','forgot-password','reset-password','verify-email'].includes(segments[0]);
-  const publicLayout=isLanding||isAuth||!data.user&&['pricing','premium','aboutus','terms','privacy','security'].includes(segments[0]);
+  const publicLayout=isLanding||isAuth||!data.user&&['pricing','premium','aboutus','terms','privacy','security','evaluation'].includes(segments[0]);
   useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('studio-theme',theme);},[theme]);
   useEffect(()=>{setMobileOpen(false);window.scrollTo(0,0);if(segments[0]==='learn')setLearnOpen(true);if(segments[0]==='practice')setPracticeOpen(true);if(segments[0]==='community')setCommunityOpen(true);document.title=`${segments[0]?segments[0][0].toUpperCase()+segments[0].slice(1).replaceAll('-',' '):'Your next chapter'} · Interview Studio`;},[screenPath]);
   useEffect(()=>{if(mobileOpen)navigationClose.current?.focus();},[mobileOpen]);
@@ -121,6 +122,7 @@ export function App() {
     else if(segments[1]==='projects')content=<ProjectsPage id={segments[2]} key={path}/>;
     else content=<Pricing/>;
   }
+  else if(segments[0]==='evaluation')content=<EvaluationPage/>;
   else if(segments[0]==='faq')content=<FAQ/>;
   else if(segments[0]==='support')content=<SupportPage/>;
   else if(['aboutus','privacy','terms','security'].includes(segments[0]))content=<InfoPage id={segments[0]}/>;

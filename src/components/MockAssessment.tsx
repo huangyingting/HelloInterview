@@ -36,7 +36,7 @@ export function AssessmentReport({ assessment, track, previous }: { assessment: 
       <p>Measured against the published <strong>{assessment.rubric}</strong> rubric for {assessment.level} answers. A signal counts only when it can be quoted from your answers; anything not said earns no credit.</p>
       <p className="fine-print">{assessment.judge === 'ai'
         ? "AI examiner judged against this rubric. The server kept only quotes it found verbatim in your answers; a rating without one earns no credit, and the verdict is computed from the ratings, not taken from the model. Not a prediction of any company's decision."
-        : "Local evidence check, not AI. This compares your words with the rubric. It is not a prediction of any company's decision."}</p>
+        : "Local evidence check, not AI. This compares your words with the rubric. It is not a prediction of any company's decision."} <Link to="/evaluation">How we check the examiner</Link></p>
     </section>
     {failing.length > 0 && <section className="panel assessment-failing" aria-labelledby="assessment-failing">
       <h2 id="assessment-failing">What would keep you below the bar</h2>

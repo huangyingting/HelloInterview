@@ -129,3 +129,16 @@ test('a design mock keeps one whiteboard across turns and quotes it as evidence'
   await expect(page.getByRole('region', { name: 'Evidence by dimension' }).locator('blockquote').filter({ hasText: 'Whiteboard components: Cache.' })).toBeVisible();
   await expect(page.locator('.mock-board-summary').first()).toHaveText('Whiteboard components: Cache.');
 });
+
+test('the public evaluation page states its provenance and both judges’ agreement', async ({ page }) => {
+  await page.goto('/evaluation');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('How we check the examiner.');
+  await expect(page.locator('.evaluation-provenance')).toContainText('not independent human labels');
+  const summary = page.getByRole('region', { name: 'Agreement with labels' });
+  await expect(summary.locator('tbody tr')).toHaveCount(2);
+  await expect(summary.locator('tbody tr').first()).toContainText('Local evidence check');
+  await expect(summary.locator('tbody tr').nth(1)).toContainText('AI examiner');
+  await expect(page.getByRole('region', { name: 'Known limits' })).toContainText('No outcome data');
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
