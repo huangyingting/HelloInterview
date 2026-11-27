@@ -11,12 +11,12 @@ export function Landing() {
   return <div className="landing editorial-landing">
     <section className="editorial-hero">
       <div className="hero-copy">
-        <span className="eyebrow"><span className="status-dot"/> INDEPENDENT THINKING. BETTER PREPARATION.</span>
+        <span className="eyebrow"><span className="status-dot"/> YOUR EXAM ROOM, EXAMINER AND RECORD</span>
         <h1>Think clearly.<br/>Interview <em>better.</em></h1>
-        <p>Go beyond the right answer. Build the reasoning, practice the trade-offs, and learn to explain the work.</p>
+        <p>A general AI can tutor you. Here you rehearse under real interview conditions, an examiner that never flatters you quotes exactly what would fail you at your level, and your record shows when you are reliably ready.</p>
         <div className="hero-actions">
-          <Link className="button" to="/learn">Explore the library <ArrowRight size={18}/></Link>
-          <Link className="button secondary" to="/login">Open your workspace <MoveUpRight size={17}/></Link>
+          <Link className="button" to="/login">Open your workspace <ArrowRight size={18}/></Link>
+          <Link className="button secondary" to="/learn">Explore the library <MoveUpRight size={17}/></Link>
         </div>
         <p className="hero-access-note">{data.capabilities.auth?.admissionMode === 'public' ? 'Create an account to save your preparation.' : 'Browse freely. An invitation unlocks your personal workspace.'}</p>
         <a className="hero-scroll" href="#disciplines"><ArrowDown size={15}/> FIND YOUR FOCUS</a>
@@ -33,14 +33,14 @@ export function Landing() {
             <circle cx="328" cy="160" r="6" fill="var(--accent)"/>
             <circle cx="109" cy="251" r="6" fill="var(--text)"/>
           </svg>
-          <span className="signal-label label-reason">Reason</span>
-          <span className="signal-label label-build">Build</span>
-          <span className="signal-label label-refine">Refine</span>
+          <span className="signal-label label-reason">Rehearse</span>
+          <span className="signal-label label-build">Examine</span>
+          <span className="signal-label label-refine">Prove</span>
         </div>
         <div className="map-steps">
-          <Link to="/learn"><span>01</span><BookOpen size={17}/><strong>Understand it.</strong><ArrowRight size={16}/></Link>
-          <Link to="/practice"><span>02</span><Code2 size={17}/><strong>Work through it.</strong><ArrowRight size={16}/></Link>
-          <Link to="/quiz"><span>03</span><Network size={17}/><strong>Make it stick.</strong><ArrowRight size={16}/></Link>
+          <Link to="/premium/mock"><span>01</span><Code2 size={17}/><strong>Rehearse under exam conditions.</strong><ArrowRight size={16}/></Link>
+          <Link to="/evaluation"><span>02</span><Network size={17}/><strong>See exactly what would fail you.</strong><ArrowRight size={16}/></Link>
+          <Link to="/learn"><span>03</span><BookOpen size={17}/><strong>Fix it, then prove it again.</strong><ArrowRight size={16}/></Link>
         </div>
       </div>
     </section>

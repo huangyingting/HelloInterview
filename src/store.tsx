@@ -35,7 +35,8 @@ export async function request<T>(url: string, data?: unknown, method?: string, s
   return payload as T;
 }
 export async function waitForManagedAi(operationId: string, signal?: AbortSignal) {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+  // About three minutes: the provider alone may take 45 seconds, plus queue time.
+  for (let attempt = 0; attempt < 90; attempt += 1) {
     signal?.throwIfAborted();
     if (attempt) await new Promise<void>((resolve, reject) => {
       const aborted = () => {

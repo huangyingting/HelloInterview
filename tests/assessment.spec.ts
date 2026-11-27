@@ -86,6 +86,7 @@ test('exam conditions keep a server countdown, block paste and report the record
   await page.getByRole('button', { name: 'Start mock interview' }).click();
   const timer = page.getByRole('timer');
   await expect(timer).toContainText(/(09:5\d|10:00)/);
+  await expect(page.locator('#studio-navigation')).toBeHidden();
   const field = page.getByLabel('Mock answer');
   await field.fill(opening);
   await field.dispatchEvent('paste');
@@ -103,6 +104,7 @@ test('exam conditions keep a server countdown, block paste and report the record
     await page.getByRole('button', { name: turn === 3 ? 'Finish interview' : 'Submit and continue' }).click();
   }
   const record = page.getByRole('region', { name: 'Exam conditions' });
+  await expect(page.locator('#studio-navigation')).toBeVisible();
   await expect(record).toContainText('Every turn finished within its time limit.');
   await expect(record).toContainText('1 paste attempt blocked.');
   await expect(record.locator('li')).toHaveCount(3);

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Entitlements, type GrantRequest } from '../server/entitlements';
+import { backfillPrivateBetaAccess, ensurePrivateBetaAccess, privateBetaAccessEnabled, privateBetaEndsAt, privateBetaStartsAt } from '../server/entitlements/private-beta';
 import { StateRepository } from '../server/db/state-repository';
 import { DurableJobs, migrateJobs, TerminalJobFailure } from '../server/jobs';
 import { HttpError } from '../server/http-error';
@@ -284,4 +285,25 @@ test('worker permission loss after actual business SQL rolls back the result, re
 test('stored entitlement authority refuses unconfigured local-demo startup rather than silently changing authorization', async t => {
   const f = await fixture(t);
   await f.entitlements.issue(grant(f.owner));
+});
+
+test('private-beta access is an explicit, idempotent Pro grant that never fabricates access when disabled', async t => {
+  const f = await fixture(t);
+  const previous = process.env.PRIVATE_BETA_PRO_ACCESS;
+  t.after(() => { if (previous === undefined) delete process.env.PRIVATE_BETA_PRO_ACCESS; else process.env.PRIVATE_BETA_PRO_ACCESS = previous; });
+  delete process.env.PRIVATE_BETA_PRO_ACCESS;
+  assert.equal(await ensurePrivateBetaAccess(f.db, f.owner), null);
+  assert.equal((await f.entitlements.view(f.owner)).state, 'free');
+  process.env.PRIVATE_BETA_PRO_ACCESS = 'true';
+  const first = await ensurePrivateBetaAccess(f.db, f.owner, privateBetaStartsAt + 1000);
+  const again = await ensurePrivateBetaAccess(f.db, f.owner, privateBetaStartsAt + 2000);
+  assert.ok(first && again && first.id === again.id);
+  const view = await f.entitlements.view(f.owner);
+  assert.equal(view.state, 'pro');
+  assert.deepEqual(view.sources.map(source => [source.kind, source.policy]), [['promotion', 'pro-v1']]);
+  assert.equal(await ensurePrivateBetaAccess(f.db, f.owner, privateBetaEndsAt), null);
+  assert.deepEqual(await backfillPrivateBetaAccess(f.db), { accounts: 1, granted: 1 });
+  assert.equal((await f.db.prepare("SELECT count(*)::int AS count FROM entitlement_events WHERE source_kind='promotion'").get())?.count, 1);
+  process.env.PRIVATE_BETA_PRO_ACCESS = 'yes';
+  assert.throws(() => privateBetaAccessEnabled(), /true or false/);
 });

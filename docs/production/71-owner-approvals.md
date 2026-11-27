@@ -74,6 +74,22 @@ address; re-enabling content filters is optional for this use case.
 email (this needs the account mail worker and Resend configured), and the
 operated moderation routine, including how often the owner reviews the queue.
 
+## Private-beta access
+
+The [activation record](70-azure-private-beta-activation.md) describes a
+*free* invite-only beta, but production had no entitlement grants and billing
+is disabled. That left mock interviews, AI grading, projects and study plans
+locked for every member. With `PRIVATE_BETA_PRO_ACCESS=true`, each invited
+member receives an explicit `promotion` grant of `pro-v1`, with source
+`private-beta-2026:<user>` and a fixed window from 2026-11-27 to 2027-05-26:
+- at registration;
+- for existing members, through the
+  `dist-server/entitlements/cli.js private-beta` backfill.
+
+The grant is audited like any other source and appears in owner exports. AI
+spend stays bounded by the usage policy above. Extending or ending the beta is
+a new owner decision.
+
 ## Deployment changes made with this record
 
 - `deploy/azure-vm/service.env.example` enables community writing, peer

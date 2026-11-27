@@ -35,7 +35,7 @@ export function Dashboard() {
   });
   return <div className="workspace-home">
     <datalist id="companies">{companies.map(item => <option key={item} value={item}/>)}</datalist>
-    <div className="dashboard-intro"><div><span className="eyebrow">YOUR PERSONAL WORKSPACE</span><h1>Make the next<br/><span>step count, {firstName}.</span></h1></div><Link className="button secondary" to="/practice"><Plus size={17}/> New practice</Link></div>
+    <div className="dashboard-intro"><div><span className="eyebrow">YOUR PERSONAL WORKSPACE</span><h1>Make the next<br/><span>step count, {firstName}.</span></h1></div><Link className="button secondary" to="/premium/mock"><Plus size={17}/> New mock interview</Link></div>
     {interview ? <section className="focus-panel" aria-label="Your next step">
       <div><span className="eyebrow">{interview.label}</span><h2>{interview.title}</h2><p>{interview.description}</p><Link className="button" to={interview.to}>{interview.action} <ArrowRight size={18}/></Link></div>
       <div className="focus-glyph" aria-hidden="true"><span>→</span><small>ONE STEP FORWARD</small></div>

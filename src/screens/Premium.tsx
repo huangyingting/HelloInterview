@@ -22,7 +22,7 @@ export function PremiumStudio() {
   return <>
     <PageHeading eyebrow="ORIGINAL PREMIUM WORKFLOWS" title="Make the practice more deliberate." description="A focused conversation, a tailored quiz, a plan you can follow, and a project you can inspect." action={<Badge tone={can('mock.create') ? 'green' : 'amber'}>{can('mock.create') ? 'Pro access active' : 'Check access on Account'}</Badge>} />
     <div className="premium-cards">
-      <CardLink to="/premium/mock" title="Adaptive mock interviews" description="Follow-up questions respond to gaps in your answers. Keep a transcript and actionable report." icon={MessageSquare} />
+      <CardLink to="/premium/mock" title="Mock interviews" description="Exam conditions, follow-ups on what you leave out, and a report that quotes exactly what would keep you below your level's bar." icon={MessageSquare} />
       <CardLink to="/quiz/custom" title="Custom quiz builder" description="Combine topics, choose a session length, or focus exclusively on missed questions." icon={ClipboardCheck} />
       <CardLink to="/premium/plans" title="Company-focused study plans" description="Two- or four-week plans connect your actual progress to clear next steps." icon={CalendarDays} />
       <CardLink to="/premium/projects" title="Project workbench" description="Bring source snapshots, edit files, run JavaScript examples, and export a patch." icon={Code2} />
@@ -35,7 +35,7 @@ export function PremiumStudio() {
       <div className="premium-pack-list">{list.map(p => <div key={p.id}><div><strong>{p.title}</strong><p>{practiceLabels[p.track]} · {p.difficulty}</p></div><Link className="text-link" to={`/premium/mock?problem=${p.id}&company=${company}`}>Practice a conversation <ArrowRight size={14} /></Link></div>)}</div>
       {!list.length && <Empty title="No exercises match" description="Choose another difficulty for this original preparation pack." />}
     </section>
-    <div className="local-notice">Follow-up selection uses an original local topic-coverage heuristic, not a recovered reference algorithm. Reports rate each rubric dimension from quoted evidence against your target level; no hiring prediction is made.</div>
+    <div className="local-notice">Reports rate each rubric dimension from quoted evidence against your target level{data.capabilities.ai ? `, judged by the AI examiner (${data.capabilities.aiModel}) with every quote verified by the server` : ' with a local evidence check'}. No hiring prediction is made. <Link to="/evaluation">How we check the examiner</Link></div>
   </>;
 }
 export function MockPage({ id }: { id?: string }) {
@@ -87,6 +87,12 @@ function MockSessionPage({ id }: { id: string }) {
   const exam = session && !session.completedAt ? session.exam : undefined;
   useEffect(() => setIntegrity(session?.exam?.draft ?? { pastes: 0, focusLosses: 0 }), [session?.exam?.turnStartedAt, id]);
   useEffect(() => {
+    // Focus mode: an exam room shows only the interview until it ends or you leave.
+    if (!exam) return;
+    document.documentElement.classList.add('exam-focus');
+    return () => document.documentElement.classList.remove('exam-focus');
+  }, [exam?.turnStartedAt]);
+  useEffect(() => {
     if (!exam) return;
     const left = () => { if (document.visibilityState === 'hidden') setIntegrity(value => ({ ...value, focusLosses: value.focusLosses + 1 })); };
     document.addEventListener('visibilitychange', left);
@@ -116,7 +122,7 @@ function MockSessionPage({ id }: { id: string }) {
   }
   if (can('mock.create') && !resource.value) return <ContentStatus {...resource}/>;
   return <>
-    <Link className="back-link" to="/premium/mock"><ArrowLeft size={15} /> Return to the archive</Link>
+    <Link className="back-link" to="/premium/mock"><ArrowLeft size={15} /> {exam ? 'Leave the exam room (the clock keeps running)' : 'Return to the archive'}</Link>
     <PageHeading eyebrow={`${session.company} · ${session.level}`} title={problem.title} description={exam ? 'Exam conditions: one question at a time, and the clock keeps running until you submit.' : 'Take one question at a time. Save a draft whenever you need to pause.'} action={<Badge>{session.turns.length + 1} of {session.length} turns</Badge>} />
     <PremiumAccess><Progress value={session.turns.length / session.length * 100} label="Interview progress" />
       <div className="mock-workspace"><aside className="panel"><h2>The brief</h2><p>{resource.value?.description}</p><ul>{resource.value?.requirements.map(r => <li key={r}>{r}</li>)}</ul><p className="fine-print">Follow-ups prioritize topics not covered in earlier answers. {data.capabilities.ai ? 'Grading uses your configured AI provider.' : 'Grading uses a local rubric, not AI.'}</p></aside>

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { ensurePrivateBetaAccess } from '../entitlements/private-beta';
 import { Prisma } from '@prisma/client';
-import { prismaClient } from '../db/prisma';
+import { prismaClient, prismaConnection } from '../db/prisma';
 import { isAccountEmailDeliveryConfigured, sendVerificationEmail } from './email';
 import { buildEmailVerificationUrl } from './links';
 import {
@@ -261,6 +262,13 @@ export async function registerInInvitationMode(input: {
 
   if (!txResult.ok) {
     return txResult;
+  }
+
+  try {
+    await ensurePrivateBetaAccess(prismaConnection(), txResult.user.id);
+  } catch (error) {
+    // The account is valid without the beta grant; the backfill command can issue it later.
+    console.error(JSON.stringify({ event: 'private-beta.grant.failed', reason: error instanceof Error ? error.name : 'unknown' }));
   }
 
   const session = await createDirectDatabaseSession({

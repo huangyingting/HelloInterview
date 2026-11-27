@@ -15,6 +15,8 @@ import { request, useStudio } from '../store';
 
 const topicTitle = (id: string) => quizTopics.find(topic => topic.id === id)?.title ?? id;
 const thisMonth = () => new Date().toISOString().slice(0, 7);
+/** The last 24 months, newest first; the server accepts the same window. */
+const recentMonths = () => Array.from({ length: 24 }, (_, back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); });
 
 export function InterviewReportsPage() {
   const { data, act, pending, notify } = useStudio();
@@ -41,7 +43,7 @@ export function InterviewReportsPage() {
           <label>Company<Select aria-label="Report company" value={company} onValueChange={setCompany} options={[...companies, 'Other'].map(value => ({ value, label: value }))} /></label>
           <label>Level<Select aria-label="Report level" value={level} onValueChange={setLevel} options={levels.map(value => ({ value, label: value }))} /></label>
           <label>Round<Select aria-label="Report round" value={round} onValueChange={setRound} options={interviewRounds.map(value => ({ value, label: roundLabels[value] }))} /></label>
-          <label>Month<input aria-label="Report month" type="month" required max={thisMonth()} value={month} onChange={event => setMonth(event.target.value)} /></label>
+          <label>Month<Select aria-label="Report month" value={month} onValueChange={setMonth} options={recentMonths().map(value => ({ value, label: new Date(`${value}-15T00:00:00Z`).toLocaleDateString([], { month: 'long', year: 'numeric', timeZone: 'UTC' }) }))} /></label>
           <label>Format<Select aria-label="Report format" value={format} onValueChange={setFormat} options={interviewFormats.map(value => ({ value, label: value === 'take-home' ? 'Take-home' : value[0].toUpperCase() + value.slice(1) }))} /></label>
           <label>AI tools<Select aria-label="Report AI policy" value={aiPolicy} onValueChange={setAiPolicy} options={aiPolicies.map(value => ({ value, label: value === 'allowed' ? 'Allowed' : value === 'not-allowed' ? 'Not allowed' : 'Not stated' }))} /></label>
           <label>How it went<Select aria-label="Report self rating" value={selfRating} onValueChange={setSelfRating} options={(['below', 'approaching', 'at', 'above'] as const).map(value => ({ value, label: ratingLabels[value] }))} /></label>

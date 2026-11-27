@@ -22,6 +22,18 @@ repeat until readiness is stable → report the real interview.**
 | 9 | Without email, a booked peer session or an arrived review was invisible until you visited the page. | A **Waiting for you** panel on the dashboard lists live or upcoming sessions, unfinished reviews, reviews received in the last 14 days, and how many peers need help. |
 | 10 | The interview report form listed all 62 topics. | Topics are filtered to the round's discipline, with a "Show all topics" toggle. |
 
+## Second pass before deployment
+
+| Found | Change |
+|---|---|
+| **Blocker:** production had no entitlement grants and billing is off, so every member was locked out of mock interviews, AI grading, projects and plans. | Audited private-beta Pro grants at registration, plus a backfill command ([71](production/71-owner-approvals.md#private-beta-access)). |
+| The landing page sold a content library ("Understand it / Work through it / Make it stick"). | The pitch and the three steps now describe the exam room, the examiner and the record. Workspace first, library second. |
+| The privacy notice said managed AI runs "only when configured", but it is live, and it did not mention peer sharing. | The notice states the actual AI processing (with abuse monitoring), what peers see, and how interview reports aggregate. It lists the stored data types. |
+| The AI wait gave up after 60 seconds, shorter than the provider timeout plus queue time. | It waits about three minutes. |
+| Exam sessions kept the full navigation, an easy way to wander off mid-exam. | Focus mode hides navigation while an exam runs; the back link says the clock keeps running. |
+| The month field is a plain text box in Safari and Firefox. | A list of the last 24 months (the server accepts the same window). |
+| The search index and studio hub still described the old "adaptive" heuristic. | Updated names and copy; the new pages are searchable. |
+
 ## Not changed, and why
 
 - **The Premium Studio hub** still lists curated packs. It is reachable but no
@@ -29,6 +41,5 @@ repeat until readiness is stable → report the real interview.**
   losing its company filter.
 - **The learning library** stays on the dashboard, below the interview panels:
   it is remediation, linked from failing dimensions.
-- **There is no full-screen exam mode** yet. The pinned countdown covers the
-  main problem, and hiding the sidebar while an exam runs is a candidate
-  follow-up.
+- **Email notifications** (session booked, review received) need the account
+  mail worker and a configured sender; the in-app inbox covers it meanwhile.
