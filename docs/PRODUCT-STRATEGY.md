@@ -141,6 +141,33 @@ uneasy, how they decide they are ready, and what they would pay for. If the
 recurring answers are "I can't tell if I'm good enough", "the AI always says
 I'm fine" and "I can't practice the pressure", Phase 1 is right.
 
+## Status (2026-11-27)
+
+Every roadmap item is implemented; see
+[PREMIUM-WORKFLOWS.md](PREMIUM-WORKFLOWS.md) for behavior and boundaries.
+
+- **Examiner.** Level-anchored rubrics, a local evidence check, and an AI
+  examiner (`sandbox-ai-input-v2`, `gpt-6.1-sol` over Entra ID) whose quotes
+  the server verifies verbatim before giving credit.
+- **Exam room.** A server-timed countdown, blocked paste, recorded focus loss,
+  spoken answers and a design whiteboard.
+- **Record.** Readiness per target interview, never claimed from fewer than
+  three sessions.
+- **Transparency.** On the maintainer seed set (18 answers, not independent
+  labels), the AI examiner reaches 92% within-one-step agreement and weighted
+  kappa 0.68. The local check reaches 78% and 0.62, and is fooled by
+  keyword-stuffed answers. Measuring revealed that the first examiner prompt
+  was systematically too strict; a calibration instruction fixed most of it.
+  Results and limits are public on `/evaluation`.
+- **Network.** Post-interview reports (k-anonymous aggregates, readiness
+  calibration once enough outcomes exist), anonymous asynchronous peer review
+  (independent labels with consent), and an AI-assisted coding simulator.
+
+Still open: candidate interviews
+([guide](research/candidate-interview-guide.md)), independent human labels at
+volume, live (synchronous) peer mocks, and the production approval gates in
+#10 and #12.
+
 ## Success metrics
 
 | Metric | Definition | Why it matters |
