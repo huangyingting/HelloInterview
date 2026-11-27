@@ -52,6 +52,7 @@ export function PeerReviewsPage() {
   if (!current) return <ContentStatus {...resource} />;
   return <>
     <PageHeading eyebrow="A HUMAN EXAMINER" title="Review a peer’s interview." description="Read another member’s anonymous mock interview and rate it on the same rubric. Real judgement, in both directions." action={<Badge>{current.reviewed} reviews written</Badge>} />
+    {!data.capabilities.peerPractice && <div className="local-notice">Peer review is not enabled in this studio yet. Reviews you already received stay readable.</div>}
     {comparison && <section className="panel peer-comparison" aria-labelledby="peer-comparison">
       <h2 id="peer-comparison">How the examiner rated the same interview</h2>
       <ul>{comparison.review.dimensions.map(d => { const judged = comparison.judge.dimensions.find(item => item.id === d.id); const rubric = rubricById(comparison.judge.rubric); return <li key={d.id}><strong>{rubric?.dimensions.find(item => item.id === d.id)?.title}</strong> You: <RatingBadge rating={d.rating} /> Examiner{comparison.judge.judge === 'ai' ? ' (AI)' : ' (local check)'}: {judged ? <RatingBadge rating={judged.rating} /> : '—'}</li>; })}</ul>
@@ -61,7 +62,7 @@ export function PeerReviewsPage() {
     <section className="panel" aria-labelledby="peer-queue">
       <h2 id="peer-queue">Interviews waiting for a reviewer</h2>
       {current.queue.length ? <ul className="report-list">{current.queue.map(item => <li key={item.id}><div><strong>{title(item.problemId)}</strong><p className="fine-print">{item.level} · {rubricById(item.rubric)?.title} · {item.turns} turns</p></div>
-        <button className="button secondary small" disabled={pending || current.assignments.length >= maximumAssignments} onClick={() => act(async () => { setView(await request<PeerReviewsView>(`/api/peer-reviews/${item.id}/claim`, {})); setComparison(null); })}>Review this interview <ArrowRight size={14} /></button></li>)}</ul>
+        <button className="button secondary small" disabled={pending || !data.capabilities.peerPractice || current.assignments.length >= maximumAssignments} onClick={() => act(async () => { setView(await request<PeerReviewsView>(`/api/peer-reviews/${item.id}/claim`, {})); setComparison(null); })}>Review this interview <ArrowRight size={14} /></button></li>)}</ul>
         : <Empty title="Nothing waiting right now" description="Members ask for reviews from their completed mock interview reports." />}
       <p className="fine-print">A claim lasts 48 hours, and you can hold {maximumAssignments} at a time. Reviewers never see who wrote the interview, and candidates never see who reviewed it.</p>
     </section>
