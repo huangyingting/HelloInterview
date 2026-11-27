@@ -4,12 +4,28 @@ import type { Agreement } from '../../shared/evaluation/metrics';
 import { rubricById } from '../../shared/rubrics';
 import { PageHeading } from '../components/primitives';
 import { Link } from '../navigation';
+import { ContentStatus, useContent } from '../content';
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 const kappa = (value: number | null) => value === null ? 'n/a' : value.toFixed(2);
 
 function Row({ label, value, verdict }: { label: string; value: Agreement; verdict?: number }) {
   return <tr><th scope="row">{label}</th><td>{value.n}</td><td>{percent(value.exact)}</td><td>{percent(value.adjacent)}</td><td>{kappa(value.kappa)}</td>{verdict !== undefined && <td>{percent(verdict)}</td>}</tr>;
+}
+
+interface PeerAgreementView { minimumReviews: number; local: { reviews: number; agreement: Agreement | null }; ai: { reviews: number; agreement: Agreement | null } }
+
+/** Independent labels: consented, unreported peer reviews of real mock interviews. */
+function PeerAgreement() {
+  const resource = useContent<PeerAgreementView>('/api/evaluation/peer');
+  const view = resource.value;
+  return <section className="panel evaluation-table" aria-labelledby="evaluation-peer">
+    <h2 id="evaluation-peer">Agreement with independent peer reviewers</h2>
+    <p className="fine-print">Members who review each other's interviews rate the same rubric with quotes. With the candidate's consent, those ratings are compared with the examiner that rated the interview. Results appear after {view?.minimumReviews ?? 20} reviews per judge.</p>
+    {!view ? <ContentStatus {...resource} /> : <div className="table-scroll" tabIndex={0}><table><thead><tr><th scope="col">Judge</th><th scope="col">Reviews</th><th scope="col">Exact</th><th scope="col">Within one step</th><th scope="col">Weighted kappa</th></tr></thead>
+      <tbody>{([['Local evidence check', view.local], ['AI examiner', view.ai]] as const).map(([name, item]) => item.agreement ? <Row key={name} label={`${name} (${item.reviews} reviews)`} value={item.agreement} />
+        : <tr key={name}><th scope="row">{name}</th><td>{item.reviews}</td><td colSpan={3}>Not enough reviews yet</td></tr>)}</tbody></table></div>}
+  </section>;
 }
 
 export function EvaluationPage() {
@@ -30,6 +46,7 @@ export function EvaluationPage() {
       <div className="table-scroll" tabIndex={0}><table><thead><tr><th scope="col">Rubric dimension</th><th scope="col">Ratings</th><th scope="col">Exact</th><th scope="col">Within one step</th><th scope="col">Weighted kappa</th></tr></thead>
         <tbody>{judge.evaluation.dimensions.map(d => <Row key={`${d.rubric}/${d.id}`} label={`${rubricById(d.rubric)?.title ?? d.rubric} · ${rubricById(d.rubric)?.dimensions.find(x => x.id === d.id)?.title ?? d.id}`} value={d} />)}</tbody></table></div>
     </section>)}
+    <PeerAgreement />
     <section className="panel evaluation-limits" aria-labelledby="evaluation-limits">
       <h2 id="evaluation-limits">Known limits</h2>
       <ul>

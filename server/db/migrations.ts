@@ -1804,6 +1804,57 @@ export const migrations = [{
         OR redeemed_by IN (SELECT id FROM users WHERE demo=1);
       DELETE FROM users WHERE demo=1;
     `,
+  }, {
+    version: 43,
+    name: 'interview-reports-and-peer-reviews',
+    sql: `
+      CREATE TABLE interview_reports (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        company TEXT NOT NULL CHECK (length(company) BETWEEN 2 AND 40),
+        level TEXT NOT NULL CHECK (level IN ('Junior','Mid-level','Senior','Staff','Manager')),
+        round TEXT NOT NULL CHECK (round IN ('phone-screen','coding','system-design','low-level-design','ml-system-design','ai-coding','behavioral','other')),
+        month TEXT NOT NULL CHECK (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+        format TEXT NOT NULL CHECK (format IN ('virtual','onsite','take-home')),
+        ai_policy TEXT NOT NULL CHECK (ai_policy IN ('allowed','not-allowed','unknown')),
+        topics JSONB NOT NULL CHECK (jsonb_typeof(topics)='array' AND jsonb_array_length(topics) BETWEEN 1 AND 6),
+        self_rating TEXT NOT NULL CHECK (self_rating IN ('below','approaching','at','above')),
+        outcome TEXT NOT NULL CHECK (outcome IN ('pending','advanced','offer','rejected','withdrew')),
+        readiness JSONB,
+        revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+      );
+      CREATE INDEX interview_reports_owner ON interview_reports(user_id, created_at);
+      CREATE INDEX interview_reports_aggregate ON interview_reports(company, round, month);
+
+      CREATE TABLE peer_review_requests (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        mock_id TEXT NOT NULL,
+        problem_id TEXT NOT NULL,
+        track TEXT NOT NULL,
+        rubric TEXT NOT NULL,
+        level TEXT NOT NULL CHECK (level IN ('Junior','Mid-level','Senior','Staff','Manager')),
+        transcript JSONB NOT NULL CHECK (jsonb_typeof(transcript)='array'),
+        judge JSONB NOT NULL,
+        label_consent BOOLEAN NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('open','claimed','reviewed','withdrawn')),
+        reviewer_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        claimed_at TIMESTAMPTZ,
+        review JSONB,
+        reviewed_at TIMESTAMPTZ,
+        flagged BOOLEAN NOT NULL DEFAULT false,
+        revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        UNIQUE (user_id, mock_id),
+        CHECK (reviewer_id IS NULL OR reviewer_id <> user_id),
+        CHECK ((status='reviewed') = (review IS NOT NULL AND reviewed_at IS NOT NULL)),
+        CHECK (status <> 'claimed' OR (reviewer_id IS NOT NULL AND claimed_at IS NOT NULL))
+      );
+      CREATE INDEX peer_review_queue ON peer_review_requests(status, rubric, created_at);
+      CREATE INDEX peer_review_reviewer ON peer_review_requests(reviewer_id, status);
+    `,
 }] as const;
 
 function checksum(sql: string) { return createHash('sha256').update(sql).digest('hex'); }

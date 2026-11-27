@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import { ProductSignals } from '../components/ProductSignals';
 import {Link} from '../navigation';
 import type {
   StaffAccount,StaffAuditPage,StaffCommunityAppeal,StaffCommunityAppealPage,StaffCommunityReport,StaffCommunityReportPage,
@@ -542,7 +543,7 @@ export function StaffPage() {
     <PageHeading eyebrow="STAFF OPERATIONS" title="Account access, without impersonation." description="Privileged actions require a current managed session, verified MFA, a fresh sign-in, an active time-bounded role and an explicit reason."/>
     {error&&<section className="panel"><h2>Confirm privileged access</h2><p role="alert">{error}</p><p>Use an MFA-enabled identity provider and confirm that sign-in again. Fresh authentication alone is not treated as MFA.</p><Link className="button secondary small" to="/account">Open sign-in security</Link></section>}
     {!roles&&!error&&<p role="status">Verifying staff session and role…</p>}
-    {roles&&<><section className="panel"><h2>Current authority</h2><p>{roles.map(role=>roleLabels[role]).join(', ')}. Role grants expire automatically and cannot be changed from this screen.</p><p className="fine-print">This checkpoint does not permit impersonation, private preparation access, billing changes, staff self-suspension or changes to another staff account.</p></section>
+    {roles&&<><ProductSignals/><section className="panel"><h2>Current authority</h2><p>{roles.map(role=>roleLabels[role]).join(', ')}. Role grants expire automatically and cannot be changed from this screen.</p><p className="fine-print">This checkpoint does not permit impersonation, private preparation access, billing changes, staff self-suspension or changes to another staff account.</p></section>
       {administrator&&<StaffInvitationsSection/>}
       {canSearch&&<section className="panel"><h2>Exact managed-account lookup</h2><p>Search requires the full contact email. Results return masked contact, state, revision and session count only.</p>
         <form onSubmit={event=>{event.preventDefault();void search();}}>

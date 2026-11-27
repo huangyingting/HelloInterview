@@ -1921,3 +1921,27 @@ button:hover,a:hover { color: var(--accent); }
 .evaluation-table th,.evaluation-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .evaluation-table thead th { color: var(--muted); font-weight: 550; }
 .evaluation-limits ul { margin: 12px 0 16px; padding-left: 20px; display: grid; gap: 8px; }
+.reports-layout { margin-top: 20px; }
+.topic-picker { border: 0; padding: 0; margin: 4px 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
+.topic-picker legend { font-size: 13px; font-weight: 550; margin-bottom: 8px; }
+.topic-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; cursor: pointer; }
+.topic-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.topic-chip.selected { border-color: var(--accent); background: var(--accent-light); color: var(--accent); }
+.topic-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.report-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.report-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.report-list li>div { flex: 1 1 220px; min-width: 0; }
+.reports-aggregate { padding: 26px; margin: 15px 0; }
+.report-cells { display: grid; grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); gap: 14px; margin-top: 12px; }
+.report-cells article { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; min-width: 0; }
+.report-cells ul { margin: 8px 0 0; padding-left: 18px; }
+.calibration-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.calibration-table th,.calibration-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.peer-panel,.peer-assignment,.peer-comparison { padding: 26px; margin: 15px 0; }
+.peer-panel form,.peer-assignment form { display: grid; gap: 12px; margin-top: 10px; }
+.peer-transcript { margin: 14px 0; padding-left: 20px; display: grid; gap: 12px; }
+.peer-dimension { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
+.peer-dimension legend { font-weight: 600; padding: 0 4px; }
+.peer-result ul,.peer-comparison ul { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; }
+.peer-comparison li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.peer-comment { font-style: italic; margin: 8px 0; }

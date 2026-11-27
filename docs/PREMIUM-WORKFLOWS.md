@@ -234,3 +234,52 @@ revisions, and mobile layout alongside all existing free workflows.
 Screenshots `31` through `40` in `docs/screenshots/` show the new workflows.
 Live identity, payments, email delivery, production moderation, external IDE
 connectivity, and proprietary content parity remain separate integration gaps.
+
+## Post-interview reports
+
+Route: `/interview-reports`. After a real interview, a member records its
+company (from the curated list, or "Other"), level, round, month, format, AI
+tool policy, one to six topics from the studio taxonomy, a self-rating and the
+outcome. There is deliberately no free text and no exact date, so a report
+cannot carry question wording, confidential content or identifying detail.
+Owners can update the outcome (revision-checked) or delete a report, which
+removes it from every aggregate. Reports are included in the owner data export.
+
+Aggregates cover the last twelve months. A company and round appears only after
+three *different* people report it, and a topic appears only when at least two
+of them mention it. Each topic counts once per person. With opt-in, the server
+attaches the member's current readiness for the round's discipline
+(`roundTracks`). The calibration table then shows the share of decided outcomes
+(advanced or offer, versus not advanced) per readiness level, but only after
+ten decided outcomes per level.
+
+## Peer review
+
+Routes: `/peer-reviews` and the "Peer review" panel on completed mock reports.
+A candidate who confirms that another member will read the answers can request
+a review of an assessed interview (at most three waiting requests). The request
+snapshots the questions, answers, whiteboards and the examiner's assessment.
+Reviewers see none of the candidate's identity, and candidates see none of the
+reviewer's. A reviewer claims an interview from the queue (two at a time;
+claims expire after 48 hours) and rates every rubric dimension. Any rating other
+than "No evidence" needs a quote that the server finds verbatim in the answers.
+Comments with links, email addresses or phone numbers are rejected. After
+submitting, the reviewer sees how the examiner rated the same interview. The
+candidate sees the peer ratings beside the examiner's and can report a review,
+which excludes it from measurement. Candidates can withdraw waiting requests.
+
+With the candidate's optional consent, unreported reviews become independent
+labels. `/api/evaluation/peer` compares them with the examiner that rated each
+interview, and the evaluation page publishes the agreement only after 20
+reviews per judge. Peer reviews are asynchronous by design: there is no
+real-time call, contact exchange or scheduling.
+
+## Product signals
+
+Staff with an active role see aggregate product signals on `/staff`
+(`/api/staff/product-metrics`). These are the strategy's metrics: activation
+(an exam-conditions mock within seven days of joining), honest signal (reports
+naming a below-bar or missing dimension), habit (three mocks within fourteen
+days) and improvement (the median rating change on the first mock's weakest
+dimension, from mock one to mock three). Only counts are returned, never
+individual records.

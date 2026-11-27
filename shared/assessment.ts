@@ -115,12 +115,17 @@ function normalized(text: string) {
  * unverifiable quotes are dropped, a rating left without evidence earns no
  * credit, and the verdict is recomputed rather than taken from the model.
  */
+/** Whether a quote appears verbatim (whitespace and typographic quotes normalized) in the candidate's text. */
+export function quoteFound(text: string, quote: string) {
+  const candidate = quote.trim();
+  return candidate.length >= minimumQuote && normalized(text).includes(normalized(candidate));
+}
+
 export function verifyJudgedAssessment(rubric: Rubric, level: Level, judged: JudgedDimension[], evidenceText: string): Assessment {
-  const source = normalized(evidenceText);
   const dimensions = rubric.dimensions.map(dimension => {
     const judgement = judged.find(candidate => candidate.id === dimension.id);
     const evidence = (judgement?.evidence ?? []).map(item => item.trim())
-      .filter(item => item.length >= minimumQuote && source.includes(normalized(item))).slice(0, 2).map(quote);
+      .filter(item => quoteFound(evidenceText, item)).slice(0, 2).map(quote);
     const rating: BarRating = !judgement || !evidence.length || judgement.rating === 'insufficient' ? 'insufficient' : judgement.rating;
     return { id: dimension.id, rating, signals: [], evidence: rating === 'insufficient' ? [] : evidence,
       ...(judgement?.rationale?.trim() ? { rationale: judgement.rationale.trim().slice(0, 400) } : {}) };

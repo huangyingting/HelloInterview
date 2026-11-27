@@ -22,6 +22,7 @@ export function fieldScreen(pathname: string): FieldScreen {
   if (['pricing', 'premium'].includes(first)) return 'premium';
   if (['support', 'faq'].includes(first)) return 'support';
   if (['aboutus', 'privacy', 'terms', 'security', 'evaluation'].includes(first)) return 'information';
+  if (['interview-reports', 'peer-reviews'].includes(first)) return 'community';
   return 'other';
 }
 

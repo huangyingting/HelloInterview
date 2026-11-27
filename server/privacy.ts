@@ -269,6 +269,12 @@ export class PrivacyExports {
         restrictionAppeals:await all(`SELECT id,request_key,restriction_id,restriction_revision,statement,state,
           appeal_revision,created_at,updated_at FROM community_restriction_appeals
           WHERE owner_id=? ORDER BY created_at,id`,owner),
+        interviewReports:await all(`SELECT id,company,level,round,month,format,ai_policy,topics,self_rating,outcome,readiness,revision,created_at,updated_at
+          FROM interview_reports WHERE user_id=? ORDER BY created_at,id`,owner),
+        peerReviewRequests:await all(`SELECT id,mock_id,problem_id,rubric,level,transcript,judge,label_consent,status,review,reviewed_at,flagged,created_at
+          FROM peer_review_requests WHERE user_id=? ORDER BY created_at,id`,owner),
+        peerReviewsWritten:await all(`SELECT id,problem_id,rubric,level,status,review,claimed_at,reviewed_at
+          FROM peer_review_requests WHERE reviewer_id=? ORDER BY claimed_at,id`,owner),
       },
       support:await Promise.all((await all(`SELECT id,email,body,created_at,handling_status,support_revision,support_updated_at
         FROM support WHERE user_id=? ORDER BY created_at,id`,owner)).map(async ticket=>({

@@ -1,0 +1,92 @@
+import { test, expect, type Page } from './browser-fixtures';
+import { browserAccount, browserProAccount } from './browser-account';
+
+const admin = { email: 'browser-admin@example.test', password: browserAccount.password };
+async function signIn(page: Page, account: { email: string; password: string }) {
+  await page.goto('/login');
+  await page.getByLabel('Email address', { exact: true }).fill(account.email);
+  await page.getByLabel('Password', { exact: true }).fill(account.password);
+  await page.getByRole('button', { name: 'Sign in with password', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+}
+async function choose(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+test('structured interview reports aggregate only across three reporters and track outcomes', async ({ browser }) => {
+  for (const account of [browserProAccount, browserAccount, admin]) {
+    const context = await browser.newContext(), page = await context.newPage();
+    await signIn(page, account);
+    await page.goto('/interview-reports');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Report what was asked.');
+    const aggregate = page.getByRole('region', { name: 'What candidates report' });
+    if (account === browserProAccount) await expect(aggregate).toContainText('Not enough reports yet');
+    await page.locator('.topic-chip', { hasText: /^Caching without surprises$/ }).click();
+    await page.locator('.topic-chip', { hasText: /^Partitioning a growing dataset$/ }).click();
+    await page.getByRole('button', { name: 'Save report' }).click();
+    await expect(page.locator('.report-list').first()).toContainText('Meta · System design');
+    if (account === admin) {
+      const cell = aggregate.locator('article').filter({ hasText: 'Meta · System design' });
+      await expect(cell).toContainText('3 reporters');
+      await expect(cell.getByRole('link', { name: 'Caching without surprises' })).toHaveAttribute('href', '/quiz/caching');
+      await choose(page, 'Outcome for Meta System design', 'Offer');
+      await expect(page.getByRole('combobox', { name: 'Outcome for Meta System design', exact: true })).toHaveText('Offer');
+      await expect(page.getByRole('region', { name: 'Does readiness predict outcomes?' })).toContainText('Needs 10');
+      const metrics = await page.request.get('/api/staff/product-metrics');
+      expect(metrics.status()).toBe(200);
+      expect(Object.keys(await metrics.json()).sort()).toEqual(['activation', 'generatedAt', 'habit', 'honestSignal', 'improvement']);
+    }
+    await context.close();
+  }
+});
+
+test('a peer reviews an anonymous interview with verbatim quotes, and the candidate sees it beside the examiner', async ({ browser }) => {
+  const candidate = await (await browser.newContext()).newPage();
+  await signIn(candidate, browserProAccount);
+  await candidate.goto('/premium/mock?problem=job-scheduler&company=Google&level=Senior');
+  await candidate.getByRole('button', { name: 'Start mock interview' }).click();
+  const answer = 'Workers take a lease with a fencing token, and handlers are idempotent so retries with backoff are safe.';
+  await candidate.getByLabel('Mock answer').fill(answer);
+  await candidate.getByRole('button', { name: 'Submit and continue' }).click();
+  for (const turn of [2, 3]) {
+    await expect(candidate.getByText(`${turn} of 3 turns`)).toBeVisible();
+    await candidate.getByLabel('Mock answer').fill('Jobs are partitioned across queue partitions and we alert on lag per partition.');
+    await candidate.getByRole('button', { name: turn === 3 ? 'Finish interview' : 'Submit and continue' }).click();
+  }
+  const panel = candidate.getByRole('region', { name: 'Peer review' });
+  await expect(panel.getByRole('button', { name: 'Ask for a peer review' })).toBeDisabled();
+  await panel.getByLabel(/I understand another member will read my answers/).check();
+  await panel.getByLabel(/Optional: let the anonymized ratings/).check();
+  await panel.getByRole('button', { name: 'Ask for a peer review' }).click();
+  await expect(panel).toContainText('Waiting for a reviewer.');
+  const reportUrl = candidate.url();
+
+  const reviewer = await (await browser.newContext()).newPage();
+  await signIn(reviewer, browserAccount);
+  await reviewer.goto('/peer-reviews');
+  const queue = reviewer.getByRole('region', { name: 'Interviews waiting for a reviewer' });
+  await queue.locator('li', { hasText: 'A distributed job scheduler' }).getByRole('button', { name: 'Review this interview' }).click();
+  const form = reviewer.getByRole('article', { name: 'Review A distributed job scheduler' });
+  await expect(form).toContainText(answer);
+  await choose(reviewer, 'Technical depth and trade-offs rating', 'At the bar');
+  await form.getByLabel('Technical depth and trade-offs quotes').fill('a quote the candidate never wrote');
+  await form.getByLabel('Peer review comment').fill('Strong failure handling; now quantify the load you design for.');
+  await form.getByRole('button', { name: 'Submit review' }).click();
+  await expect(reviewer.getByText(/must be copied word for word/)).toBeVisible();
+  await form.getByLabel('Technical depth and trade-offs quotes').fill('handlers are idempotent so retries with backoff are safe');
+  await form.getByRole('button', { name: 'Submit review' }).click();
+  const comparison = reviewer.getByRole('region', { name: 'How the examiner rated the same interview' });
+  await expect(comparison).toContainText('Technical depth and trade-offs');
+  await expect(comparison).toContainText('Examiner (local check)');
+
+  await candidate.goto(reportUrl);
+  const result = candidate.getByRole('region', { name: 'Peer review' });
+  await expect(result).toContainText('Strong failure handling; now quantify the load you design for.');
+  await expect(result.locator('blockquote', { hasText: 'handlers are idempotent so retries with backoff are safe' })).toBeVisible();
+  await result.getByRole('button', { name: 'Report this review' }).click();
+  await expect(result).toContainText('excluded from examiner measurement');
+
+  const agreement = await candidate.request.get('/api/evaluation/peer');
+  expect((await agreement.json()).local.reviews).toBe(0);
+});

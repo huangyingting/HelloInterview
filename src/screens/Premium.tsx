@@ -14,6 +14,7 @@ import { download } from '../download';
 import { Select } from '../components/Select';
 import { AssessmentReport, previousAssessed, RatingBadge } from '../components/MockAssessment';
 import { Dictation, ExamClock, ExamRecord } from '../components/ExamConditions';
+import { PeerReviewPanel } from '../components/PeerReviewPanel';
 export function PremiumStudio() {
   const { can, data } = useStudio(), [company, setCompany] = useState('Meta'), [difficulty, setDifficulty] = useState('All');
   const list = companyProblems(company).filter(p => difficulty === 'All' || p.difficulty === difficulty);
@@ -103,6 +104,7 @@ function MockSessionPage({ id }: { id: string }) {
         : <div className="mock-score panel"><strong>{report.score}<small>/100</small></strong><div><h2>{problem.title}</h2><p>{report.sources.includes('ai') ? 'Includes configured AI feedback' : 'Local topic rubric · not AI'} · original local follow-up selection</p></div></div>}
       <div className="two-column premium-report"><section className="panel"><h2>What your answers covered</h2><ul>{report.strengths.map(s => <li key={s}>{s}</li>)}</ul>{!report.strengths.length && <p>No topic coverage was identified by this rubric.</p>}</section><section className="panel"><h2>Your next practice</h2><ul>{report.improvements.map(s => <li key={s}>{s}</li>)}</ul><Link className="text-link" to={`/learn/${problem.track === 'code-review' ? 'ai-coding' : problem.track}`}>Review the foundations <ArrowRight size={15} /></Link></section></div>
       {session.exam && <ExamRecord session={session} />}
+      <PeerReviewPanel session={session} />
       <MockTranscript session={session} />
     </>;
   }
