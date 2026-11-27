@@ -5,6 +5,7 @@ import { problems } from '../shared/catalog';
 import { contactPattern, minimumCalibration } from '../shared/network';
 import type { Assessment, MockSession } from '../shared/types';
 import { aggregateReports, calibrate, checkedPeerReview, peerAgreementFrom, productSignals } from '../server/next/network';
+import { countAbsences, sessionStatus } from '../server/next/peer-mocks';
 
 const row = (user: string, company = 'Meta', topics = ['caching', 'sharding'], round = 'system-design' as const) =>
   ({ user_id: user, company, round, format: 'virtual', ai_policy: 'not-allowed', topics });
@@ -79,4 +80,19 @@ test('product signals aggregate activation, honest signal, habit and improvement
   assert.deepEqual(signals.habit, { starters: 2, habitual: 1, share: 0.5 });
   assert.equal(signals.improvement.measured, 1);
   assert.ok(signals.improvement.medianSteps! >= 1);
+});
+
+test('live peer mock rooms open early, close after a grace period, and count absences only once sessions end', () => {
+  const now = Date.parse('2026-11-27T12:00:00Z');
+  const row = (start: string, extra: Record<string, unknown> = {}) => ({ status: 'booked', starts_at: start, duration_minutes: 45, host_id: 'host', guest_id: 'guest', host_joined_at: null, guest_joined_at: null, ...extra });
+  assert.equal(sessionStatus(row('2026-11-27T12:30:00Z'), now), 'booked');
+  assert.equal(sessionStatus(row('2026-11-27T12:09:00Z'), now), 'live');
+  assert.equal(sessionStatus(row('2026-11-27T11:00:00Z'), now), 'missed');
+  assert.equal(sessionStatus(row('2026-11-27T11:00:00Z', { host_joined_at: 'x', guest_joined_at: 'y' }), now), 'live');
+  assert.equal(sessionStatus(row('2026-11-27T11:00:00Z', { status: 'completed' }), now), 'completed');
+  assert.equal(sessionStatus({ ...row('2026-11-27T13:00:00Z'), status: 'open' }, now), 'open');
+  const rows = [row('2026-11-27T10:00:00Z', { guest_joined_at: 'y' }), row('2026-11-26T10:00:00Z', { host_joined_at: 'x' }), row('2026-11-27T11:50:00Z'), row('2026-10-01T10:00:00Z')];
+  assert.equal(countAbsences('host', rows, now), 1);
+  assert.equal(countAbsences('guest', rows, now), 1);
+  assert.equal(countAbsences('someone-else', rows, now), 0);
 });

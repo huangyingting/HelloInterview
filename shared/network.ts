@@ -1,5 +1,5 @@
 import type { ReadinessStatus } from './readiness';
-import type { BarRating, Level, Whiteboard } from './types';
+import type { Assessment, BarRating, Level, Whiteboard } from './types';
 
 /** Post-interview reports: structured fields only, so no free text can carry NDA-protected or identifying content. */
 export const interviewRounds = ['phone-screen', 'coding', 'system-design', 'low-level-design', 'ml-system-design', 'ai-coding', 'behavioral', 'other'] as const;
@@ -68,3 +68,43 @@ export const maximumOpenRequests = 3;
 export const maximumAssignments = 2;
 /** Reviewer comments may not carry contact details. */
 export const contactPattern = /https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[a-z]{2,}|\+?\d[\d\s().-]{7,}\d/i;
+
+/** Live peer mock interviews: a scheduled, in-app text room with an interviewer seat on the shared rubric. */
+export const peerMockDurations = [30, 45, 60] as const;
+/** The room opens this many minutes before the start and accepts messages until this long after the end. */
+export const roomEarlyMinutes = 10;
+export const roomGraceMinutes = 5;
+/** Ratings may be submitted until this long after the scheduled end. */
+export const ratingWindowHours = 24;
+/** Members absent from this many booked sessions in 30 days cannot schedule or book until older absences age out. */
+export const absenceLimit = 2;
+export const maximumUpcomingSessions = 3;
+export type PeerMockStatus = 'open' | 'booked' | 'live' | 'missed' | 'completed' | 'cancelled' | 'reported';
+export type PeerMockRole = 'candidate' | 'interviewer';
+export interface PeerMockSummary {
+  id: string;
+  role: PeerMockRole | null;
+  problemId: string;
+  track: string;
+  rubric: string;
+  level: Level;
+  startsAt: string;
+  durationMinutes: number;
+  status: PeerMockStatus;
+}
+export interface PeerMockMessage { seq: number; role: PeerMockRole; text: string; createdAt: string }
+export interface PeerMockRoom extends PeerMockSummary {
+  role: PeerMockRole;
+  brief: { title: string; description: string; requirements: string[] };
+  /** Interviewer seat only: what to probe and how the level's bar reads. */
+  guide: { id: string; title: string; expectation: string; probe: string; failure: string }[] | null;
+  messages: PeerMockMessage[];
+  board: Whiteboard | null;
+  opensAt: string;
+  closesAt: string;
+  canPost: boolean;
+  canRate: boolean;
+  rating: PeerReview | null;
+  judge: Assessment | null;
+}
+export interface PeerMocksView { mine: PeerMockSummary[]; slots: PeerMockSummary[]; absences: number; restricted: boolean }

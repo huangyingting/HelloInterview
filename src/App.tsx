@@ -53,6 +53,7 @@ const CodingReader = lazy(() => import('./screens/Coding').then(module => ({ def
 const SandboxBillingPage = lazy(() => import('./screens/Billing').then(module => ({ default: module.SandboxBillingPage })));
 const InterviewReportsPage = lazy(() => import('./screens/InterviewReports').then(module => ({ default: module.InterviewReportsPage })));
 const PeerReviewsPage = lazy(() => import('./screens/PeerReviews').then(module => ({ default: module.PeerReviewsPage })));
+const PeerMocksPage = lazy(() => import('./screens/PeerMocks').then(module => ({ default: module.PeerMocksPage })));
 const EvaluationPage = lazy(() => import('./screens/Evaluation').then(module => ({ default: module.EvaluationPage })));
 const StaffPage = lazy(() => import('./screens/Staff').then(module => ({ default: module.StaffPage })));
 
@@ -127,6 +128,7 @@ export function App() {
   else if(segments[0]==='evaluation')content=<EvaluationPage/>;
   else if(segments[0]==='interview-reports')content=<InterviewReportsPage/>;
   else if(segments[0]==='peer-reviews')content=<PeerReviewsPage/>;
+  else if(segments[0]==='peer-mocks')content=<PeerMocksPage id={segments[1]} key={path}/>;
   else if(segments[0]==='faq')content=<FAQ/>;
   else if(segments[0]==='support')content=<SupportPage/>;
   else if(['aboutus','privacy','terms','security'].includes(segments[0]))content=<InfoPage id={segments[0]}/>;
@@ -160,6 +162,7 @@ export function App() {
           {communityOpen&&<div className="nav-children">{navLink('/community/questions','Interview questions')}{navLink('/community/stories','Preparation stories')}{navLink('/community/submissions/system-design','System design library')}{navLink('/community/submissions/low-level-design','Object design library')}{navLink('/community/discussion','Discussions')}</div>}
           {navLink('/interview-reports','Interview reports',ClipboardCheck)}
           {navLink('/peer-reviews','Peer reviews',Users)}
+          {navLink('/peer-mocks','Live peer mocks',Users)}
           {navLink('/guides','Company guides',Network)}
           {navLink('/blog','Studio journal',BookOpen)}
           {data.capabilities.staff&&<><div className="nav-divider"/>{navLink('/staff','Staff operations',Settings2)}{data.capabilities.staff.roles.includes('administrator')&&navLink('/admin/invitations','Invitations',Users)}</>}

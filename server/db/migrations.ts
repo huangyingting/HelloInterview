@@ -1855,6 +1855,57 @@ export const migrations = [{
       CREATE INDEX peer_review_queue ON peer_review_requests(status, rubric, created_at);
       CREATE INDEX peer_review_reviewer ON peer_review_requests(reviewer_id, status);
     `,
+  }, {
+    version: 44,
+    name: 'live-peer-mock-interviews',
+    sql: `
+      CREATE TABLE peer_mock_sessions (
+        id TEXT PRIMARY KEY,
+        host_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        guest_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        problem_id TEXT NOT NULL,
+        track TEXT NOT NULL,
+        rubric TEXT NOT NULL,
+        level TEXT NOT NULL CHECK (level IN ('Junior','Mid-level','Senior','Staff','Manager')),
+        starts_at TIMESTAMPTZ NOT NULL,
+        duration_minutes INTEGER NOT NULL CHECK (duration_minutes IN (30,45,60)),
+        status TEXT NOT NULL CHECK (status IN ('open','booked','completed','cancelled','reported')),
+        label_consent BOOLEAN NOT NULL,
+        host_joined_at TIMESTAMPTZ,
+        guest_joined_at TIMESTAMPTZ,
+        board JSONB,
+        rating JSONB,
+        judge JSONB,
+        rated_at TIMESTAMPTZ,
+        reported_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+        revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        CHECK (guest_id IS NULL OR guest_id <> host_id),
+        CHECK (status NOT IN ('booked','completed') OR guest_id IS NOT NULL),
+        CHECK (status <> 'completed' OR (rating IS NOT NULL AND rated_at IS NOT NULL))
+      );
+      CREATE INDEX peer_mock_slots ON peer_mock_sessions(status, starts_at);
+      CREATE INDEX peer_mock_host ON peer_mock_sessions(host_id, starts_at);
+      CREATE INDEX peer_mock_guest ON peer_mock_sessions(guest_id, starts_at);
+
+      CREATE TABLE peer_mock_messages (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES peer_mock_sessions(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL CHECK (seq > 0),
+        author_role TEXT NOT NULL CHECK (author_role IN ('interviewer','candidate')),
+        text TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 2000),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        UNIQUE (session_id, seq)
+      );
+
+      CREATE TABLE peer_blocks (
+        blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        PRIMARY KEY (blocker_id, blocked_id),
+        CHECK (blocker_id <> blocked_id)
+      );
+    `,
 }] as const;
 
 function checksum(sql: string) { return createHash('sha256').update(sql).digest('hex'); }

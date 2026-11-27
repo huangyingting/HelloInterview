@@ -599,6 +599,7 @@ export interface Bootstrap {
     ai: boolean;
     commerce: 'disabled';
     community: 'managed' | 'read-only';
+    peerPractice?: boolean;
     aiModel: string | null;
     fieldMetrics: boolean;
     participantPolicy?: ParticipantPolicy;

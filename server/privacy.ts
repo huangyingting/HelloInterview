@@ -275,6 +275,13 @@ export class PrivacyExports {
           FROM peer_review_requests WHERE user_id=? ORDER BY created_at,id`,owner),
         peerReviewsWritten:await all(`SELECT id,problem_id,rubric,level,status,review,claimed_at,reviewed_at
           FROM peer_review_requests WHERE reviewer_id=? ORDER BY claimed_at,id`,owner),
+        peerMockSessions:await all(`SELECT id,CASE WHEN host_id=? THEN 'candidate' ELSE 'interviewer' END AS role,problem_id,rubric,level,starts_at,
+          duration_minutes,status,label_consent,board,rating,judge,rated_at,created_at
+          FROM peer_mock_sessions WHERE host_id=? OR guest_id=? ORDER BY starts_at,id`,owner,owner,owner),
+        peerMockMessages:await all(`SELECT m.session_id,m.seq,m.author_role,m.text,m.created_at FROM peer_mock_messages m
+          JOIN peer_mock_sessions s ON s.id=m.session_id
+          WHERE (s.host_id=? AND m.author_role='candidate') OR (s.guest_id=? AND m.author_role='interviewer') ORDER BY m.created_at,m.seq`,owner,owner),
+        peerBlocks:await all('SELECT created_at FROM peer_blocks WHERE blocker_id=? ORDER BY created_at',owner),
       },
       support:await Promise.all((await all(`SELECT id,email,body,created_at,handling_status,support_revision,support_updated_at
         FROM support WHERE user_id=? ORDER BY created_at,id`,owner)).map(async ticket=>({

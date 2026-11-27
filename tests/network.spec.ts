@@ -117,3 +117,52 @@ test('the AI-assisted coding simulator records assistant requests as assessed ev
   await expect(evidence).toContainText('Task decomposition');
   await expect(evidence.locator('blockquote').filter({ hasText: 'First the plan' }).first()).toBeVisible();
 });
+
+test('a live peer mock pairs a candidate and an interviewer in an anonymous room that ends with a quoted rating', async ({ browser }, testInfo) => {
+  const candidate = await (await browser.newContext()).newPage();
+  await signIn(candidate, browserProAccount);
+  await candidate.goto('/peer-mocks');
+  await choose(candidate, 'Peer mock discipline', 'Behavioral');
+  await candidate.getByLabel('Peer mock start').fill(await candidate.evaluate(() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }));
+  await candidate.getByLabel(/I understand another member will read my answers/).check();
+  await candidate.getByRole('button', { name: 'Schedule session' }).click();
+  const sessions = candidate.getByRole('region', { name: 'Your sessions' });
+  await expect(sessions).toContainText('Waiting for an interviewer');
+
+  const interviewer = await (await browser.newContext()).newPage();
+  await signIn(interviewer, browserAccount);
+  await interviewer.goto('/peer-mocks');
+  await interviewer.getByRole('region', { name: 'Take the interviewer seat' }).getByRole('button', { name: 'Interview this candidate' }).first().click();
+  await interviewer.getByRole('region', { name: 'Your sessions' }).getByRole('link', { name: /Open the room/ }).first().click();
+  await expect(interviewer.getByRole('heading', { name: 'Interviewer guide' })).toBeVisible();
+  await interviewer.getByLabel('Peer mock message').fill('Tell me about a time you disagreed with a technical decision.');
+  await interviewer.getByRole('button', { name: 'Send' }).click();
+
+  await candidate.reload();
+  await sessions.getByRole('link', { name: /Open the room/ }).first().click();
+  await expect(candidate.getByRole('heading', { name: 'Interviewer guide' })).toHaveCount(0);
+  await expect(candidate.locator('.assistant-log')).toContainText('Tell me about a time you disagreed');
+  await candidate.getByLabel('Peer mock message').fill('Email me at someone@example.com');
+  await candidate.getByRole('button', { name: 'Send' }).click();
+  await expect(candidate.getByText(/peer mocks stay anonymous/)).toBeVisible();
+  const answer = 'My role was tech lead and I decided to benchmark both options before choosing.';
+  await candidate.getByLabel('Peer mock message').fill(answer);
+  await candidate.getByRole('button', { name: 'Send' }).click();
+
+  await expect(interviewer.locator('.assistant-log')).toContainText(answer, { timeout: 10000 });
+  await interviewer.screenshot({ path: testInfo.outputPath('peer-mock-interviewer-room.png'), fullPage: true });
+  await interviewer.getByRole('button', { name: 'Finish and rate the candidate' }).click();
+  const form = interviewer.getByRole('form', { name: 'Rate the candidate' });
+  await choose(interviewer, 'Ownership rating', 'At the bar');
+  await form.getByLabel('Ownership quotes').fill('I decided to benchmark both options');
+  await form.getByLabel('Peer mock comment').fill('Clear ownership; add the measurable result next time.');
+  await form.getByRole('button', { name: 'Submit rating and end' }).click();
+  await expect(interviewer.getByRole('region', { name: 'The interviewer’s rating' })).toContainText('Clear ownership');
+
+  await expect(candidate.getByRole('region', { name: 'The interviewer’s rating' })).toContainText('Local check', { timeout: 10000 });
+  await expect(candidate.locator('blockquote', { hasText: 'I decided to benchmark both options' })).toBeVisible();
+  candidate.once('dialog', dialog => dialog.accept());
+  await candidate.getByRole('button', { name: 'Report and leave' }).click();
+  await expect(candidate).toHaveURL(/\/peer-mocks$/);
+  await expect(candidate.getByRole('region', { name: 'Your sessions' })).toContainText('Reported');
+});

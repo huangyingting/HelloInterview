@@ -35,6 +35,7 @@ const fixtureEnvironment: NodeJS.ProcessEnv = {
   ACCOUNT_ADMISSION_MODE: 'invitation-only',
   ACCOUNT_MAIL_WORKFLOW_ENABLED: 'false',
   COMMUNITY_WRITES_ENABLED: 'false',
+  PEER_PRACTICE_ENABLED: 'true',
   PRIVACY_CONTROLLER_NAME: 'Isolated browser fixture',
   PRIVACY_CONTACT_URL: 'https://example.test/privacy',
   PARTICIPANT_MINIMUM_AGE: '18',

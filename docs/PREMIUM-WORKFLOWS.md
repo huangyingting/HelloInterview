@@ -292,6 +292,42 @@ interview, and the evaluation page publishes the agreement only after 20
 reviews per judge. Peer reviews are asynchronous by design: there is no
 real-time call, contact exchange or scheduling.
 
+## Live peer mock interviews
+
+Routes: `/peer-mocks` and `/peer-mocks/:id`. A candidate schedules a 30-, 45- or
+60-minute slot up to 14 days ahead, choosing a discipline and level; the
+server picks a non-premium exercise the candidate has not used recently.
+Another member books the interviewer seat. Blocked pairs never see each
+other's slots. The room opens ten minutes before the start and accepts
+messages until five minutes after the end. It is a text conversation that
+polls every two seconds, with no external real-time service, recording or
+contact exchange; links, email addresses and phone numbers are rejected.
+
+Only the interviewer seat sees the rubric's expectations for the level, the
+suggested probes and the failure patterns. In design disciplines the candidate
+shares a whiteboard. After the start, and up to 24 hours after the end, the
+interviewer rates every rubric dimension with quotes copied from the
+candidate's messages (the same verbatim rule as peer review). The candidate
+sees the rating beside the local check of their own messages.
+
+Either participant can report a session: it ends, is excluded from
+measurement, and the reporter blocks the other member from future matching.
+Members can hold three upcoming sessions. A member absent from two booked
+sessions in 30 days cannot schedule or book until those absences age out.
+Hosts can cancel before the start, and interviewers can release their seat.
+With the candidate's consent, completed sessions add independent labels to the
+evaluation page. Sessions, the owner's own messages and blocks are included in
+the owner data export.
+
+### Enabling peer practice
+
+Peer reviews and live peer mocks carry member-to-member text, so the
+mutations that create or exchange it require `PEER_PRACTICE_ENABLED=true`. It
+defaults to off, in line with the managed-writing gate in #12: enable it once
+moderation covers these surfaces. Reading existing reviews and sessions,
+withdrawing, cancelling and reporting keep working while it is off. Structured
+interview reports are not affected.
+
 ## Product signals
 
 Staff with an active role see aggregate product signals on `/staff`

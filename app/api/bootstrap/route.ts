@@ -1,6 +1,6 @@
 import { emptyState } from '../../../shared/domain';
 import { configuredSocialProviders, loadAuthSettings } from '../../../server/auth/config';
-import { communityParticipationEnabled } from '../../../server/next/capabilities';
+import { communityParticipationEnabled, peerPracticeEnabled } from '../../../server/next/capabilities';
 import { isAccountEmailDeliveryConfigured } from '../../../server/account-admission/email';
 import { getAccountAdmissionMode } from '../../../server/account-admission/policy';
 import { issueCsrf } from '../../../server/auth/csrf';
@@ -44,6 +44,7 @@ export async function GET(request: Request) {
         ai: Boolean(ai),
         commerce: 'disabled',
         community: communityParticipationEnabled() ? 'managed' : 'read-only',
+        peerPractice: peerPracticeEnabled(),
         aiModel: ai?.model ?? null,
         ...(ai ? { aiPolicy: ai } : {}),
         fieldMetrics: false,

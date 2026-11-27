@@ -1953,3 +1953,8 @@ button:hover,a:hover { color: var(--accent); }
 .badge.pass { color: #2c6a3b; background: color-mix(in srgb,#4f9a62 15%,var(--surface)); }
 .badge.fail { color: var(--error); background: color-mix(in srgb,var(--error) 11%,var(--surface)); }
 :root[data-theme="dark"] .badge.pass { color: #95d6a4; background: color-mix(in srgb,#4f9a62 22%,var(--surface)); }
+.peer-room { display: grid; gap: 12px; align-content: start; }
+.peer-room .assistant-log { max-height: 460px; overflow-y: auto; }
+.peer-guide { margin-top: 18px; display: grid; gap: 8px; }
+.peer-guide details { border-top: 1px solid var(--border); padding-top: 8px; }
+.peer-guide summary { cursor: pointer; font-weight: 600; }

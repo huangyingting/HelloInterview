@@ -23,13 +23,14 @@ import { HttpError } from '../http-error';
 import { IdentityLimits } from '../identity/limits';
 import { assertAccountSession } from './identity';
 import { currentStaffRoles } from './staff';
+import { assertPeerPractice } from './capabilities';
 
 const activeStatus = ['active'] as const;
 const identifier = z.string().min(1).max(200);
 const ratings = ['insufficient', 'below', 'approaching', 'at', 'above'] as const;
 const reportCompanies = [...companies, 'Other'] as const;
 
-function checked<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
+export function checked<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, message);
   return parsed.data;
@@ -44,7 +45,7 @@ async function contributionLimit(db: Database, owner: string) {
   }
 }
 
-async function memberOperation<T>(request: Request, mutation: boolean, operation: (db: Database, session: ManagedAuthSession) => Promise<T>) {
+export async function memberOperation<T>(request: Request, mutation: boolean, operation: (db: Database, session: ManagedAuthSession) => Promise<T>) {
   const session = await currentManagedAuthSession(request);
   if (!session) throw new HttpError(401, 'Sign in to use interview reports and peer reviews.');
   if (session.status !== 'active') throw new HttpError(403, 'This account is not available for community contributions.');
@@ -59,10 +60,10 @@ async function memberOperation<T>(request: Request, mutation: boolean, operation
   });
 }
 
-function json<T>(value: unknown): T {
+export function json<T>(value: unknown): T {
   return (typeof value === 'string' ? JSON.parse(value) : value) as T;
 }
-function iso(value: unknown) {
+export function iso(value: unknown) {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
@@ -261,6 +262,7 @@ export function peerReviews(request: Request) {
 }
 
 export function requestPeerReview(request: Request, input: unknown) {
+  assertPeerPractice();
   const value = checked(peerRequestSchema, input, 'Choose a completed mock interview and confirm that another member will read your answers.');
   return memberOperation(request, true, async (db, session) => {
     const state = await new StateRepository(db).read(session.userId);
@@ -296,6 +298,7 @@ export function withdrawPeerReview(request: Request, id: string) {
 }
 
 export function claimPeerReview(request: Request, id: string) {
+  assertPeerPractice();
   const requestId = checked(identifier, id, 'Invalid peer review request.');
   return memberOperation(request, true, async (db, session) => {
     await releaseExpiredClaims(db);
@@ -309,6 +312,7 @@ export function claimPeerReview(request: Request, id: string) {
 }
 
 export function submitPeerReview(request: Request, id: string, input: unknown) {
+  assertPeerPractice();
   const requestId = checked(identifier, id, 'Invalid peer review request.');
   return memberOperation(request, true, async (db, session) => {
     await releaseExpiredClaims(db);
@@ -348,9 +352,13 @@ export function peerAgreementFrom(rows: { judge: Assessment; review: PeerReview 
 }
 
 export async function peerAgreement() {
-  const rows = await prismaConnection().prepare(`SELECT judge,review FROM peer_review_requests
+  const db = prismaConnection();
+  const reviews = await db.prepare(`SELECT judge,review FROM peer_review_requests
     WHERE status='reviewed' AND label_consent AND NOT flagged ORDER BY reviewed_at DESC LIMIT 2000`).all();
-  return peerAgreementFrom(rows.map(row => ({ judge: json<Assessment>(row.judge), review: json<PeerReview>(row.review) })));
+  // Completed live peer mocks: the interviewer's rating against the local check of the candidate's own messages.
+  const live = await db.prepare(`SELECT judge,rating AS review FROM peer_mock_sessions
+    WHERE status='completed' AND label_consent AND judge IS NOT NULL ORDER BY rated_at DESC LIMIT 2000`).all();
+  return peerAgreementFrom([...reviews, ...live].map(row => ({ judge: json<Assessment>(row.judge), review: json<PeerReview>(row.review) })));
 }
 
 // Product signals for staff (#67): aggregate counts only, never individual records.
