@@ -1,4 +1,4 @@
-# 70 - Owner approvals (2026-11-27)
+# 71 - Owner approvals (2026-11-27)
 
 The maintainer and owner (@huangyingting) approved the open decisions in
 [#10](https://github.com/huangyingting/HelloInterview/issues/10) (managed AI)
@@ -16,20 +16,49 @@ record.
 | Model | Deployment `gpt-6.1-sol`, revision `gpt-6.1-sol-2026-09-29`, API version `2025-04-01-preview` |
 | Authentication | Entra ID (`AZURE_OPENAI_AUTH=entra`). The operated service uses a service principal certificate or a managed identity with **Cognitive Services OpenAI User**; Azure CLI identities are for operators only |
 | Prompt and input policy | `sandbox-ai-input-v2`: examiner, project and tutor v2 prompts; server-side quote verification; 64 KiB input bound; 4,000 output tokens |
-| Consent wording | "Your saved answer, the exercise and its rubric are sent to Azure OpenAI (gpt-6.1-sol) to grade it. The studio keeps this request with your saved work and deletes it when you delete the work or your account." Each request still needs explicit acknowledgment |
+| Consent wording | "Your saved answer, the exercise and its rubric are sent to Azure OpenAI (gpt-6.1-sol, Global Standard) to grade it. Content flagged by Microsoft's abuse monitoring may be reviewed by automated systems and authorized Microsoft staff. The studio keeps this request with your saved work and deletes it when you delete the work or your account." Each request still needs explicit acknowledgment |
 | Operation weights | tutor 1, feedback 2, mock 2, project 3 units |
 | Allowance and ceilings | 100 units per member per original-calendar month; global cost ceilings of US$2 per UTC day and US$20 per month; concurrency 2 globally and 1 per member; 5-minute maximum queue age |
 | Quality evidence | `/evaluation`: AI examiner at 92% within-one-step agreement and weighted kappa 0.68 on the seed set, plus a live end-to-end interview on 2026-11-27 |
 
-**Still to supply (not decidable in this session):**
+**Completed on 2026-11-27 at the owner's request:**
 
-- Token prices from the Azure price sheet for this deployment
-  (`MANAGED_AI_INPUT_PRICE_*`, `MANAGED_AI_OUTPUT_PRICE_*`).
-  The live tests used placeholder prices.
-- The operated identity (service principal or managed identity) and its role
-  assignment.
-- Confirmation in the Azure portal of the resource's data-handling settings
-  (abuse monitoring and retention) matching the consent wording.
+- **Prices** come from the Azure Retail Prices API, meters
+  `6.1-sol ShortCo Inp Std Gl` and `6.1-sol ShortCo Opt Std Gl` (Global
+  Standard, short context, standard tier). Input costs US$2.00 per million
+  tokens and output US$10.00 per million, configured as `2000000` and
+  `10000000` micro-dollars. Cached-input discounts are not assumed, so costs
+  are estimated conservatively, and the per-request ceiling (about US$0.17)
+  fits within the daily cap. The earlier live tests used a placeholder
+  US$1.25 input price, so their recorded costs understate input cost by about
+  a third.
+- **Operated identity.** The VM is in a different tenant from the AI resource,
+  and a managed identity cannot obtain tokens across tenants. The operated
+  identity is therefore a dedicated app registration, `interview-studio-ai`,
+  (application ID `fce621cd-bb81-4337-8342-a5c1b380f0d9`) in the resource's
+  tenant. It holds only **Cognitive Services OpenAI User**
+  on `icsuaaije` and uses a certificate credential whose private key was
+  generated on, and never left, the production VM
+  (`/etc/interview-studio/ai-client.pem`, root-only; SHA-256 fingerprint
+  `3B:D0:57:52:…:64:D9:BE`; expires 2027-11-27).
+- **Data handling** was checked through ARM:
+  - Key authentication is disabled (`disableLocalAuth=true`), so access is
+    Entra-only.
+  - The public endpoint is enabled, with a default network action of
+    `Allow`.
+  - Encryption uses Microsoft-managed keys.
+  - The deployment uses content filter policy `ccfnone` (filters disabled).
+  - Per [Microsoft's abuse monitoring documentation](https://learn.microsoft.com/azure/foundry/openai/concepts/abuse-monitoring),
+    flagged prompts and completions may be reviewed by automated systems and
+    authorized Microsoft staff. No modified abuse monitoring approval is
+    recorded for this resource (ARM does not expose it),
+    and it will become unavailable for models released on or after
+    2026-11-01.
+
+  The consent wording above states this.
+
+**Owner follow-ups:** consider restricting network access to the VM's egress
+address; re-enabling content filters is optional for this use case.
 
 ## Community and peer practice (#12)
 

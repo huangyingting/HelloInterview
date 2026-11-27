@@ -176,7 +176,7 @@ Live peer mocks shipped on 2026-11-27, gated by `PEER_PRACTICE_ENABLED`.
 
 Still open: independent human labels at volume, and the operational items
 that follow the owner approvals recorded in
-[production/70-owner-approvals.md](production/70-owner-approvals.md).
+[production/71-owner-approvals.md](production/71-owner-approvals.md).
 
 ## Success metrics
 
