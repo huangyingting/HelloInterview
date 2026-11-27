@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyState } from '../shared/domain';
-import { nextPreparationStep } from '../shared/preparation';
+import { nextInterviewStep, nextPreparationStep, soonestTarget } from '../shared/preparation';
 import { courses, problems, tracks } from '../shared/public-catalog';
 import { communityParticipationEnabled } from '../server/next/capabilities';
 
@@ -54,4 +54,25 @@ test('the original behavioral course retains its six saved steps without retroac
     ['lesson', 'behavioral/conflict'], ['practice', 'conflict-story'],
     ['lesson', 'behavioral/failure'], ['practice', 'setback-story'],
   ]);
+});
+
+test('the interview-first step resumes an open mock, then follows the soonest target, and steps aside without one', () => {
+  const now = new Date('2026-11-27T12:00:00Z');
+  const state = emptyState();
+  assert.equal(nextInterviewStep(state, now), null);
+  state.targets = [
+    { id: 'later', company: 'Google', level: 'Staff', role: 'Engineer', date: '2026-12-20' },
+    { id: 'undated', company: 'Stripe', level: 'Senior', role: 'Engineer', date: '' },
+    { id: 'past', company: 'Apple', level: 'Senior', role: 'Engineer', date: '2026-10-01' },
+    { id: 'soon', company: 'Meta', level: 'Senior', role: 'Engineer', date: '2026-12-01' },
+  ];
+  assert.equal(soonestTarget(state, now)?.id, 'soon');
+  const step = nextInterviewStep(state, now)!;
+  assert.match(step.label, /^FOR YOUR META SENIOR INTERVIEW · 4 DAYS LEFT$/);
+  assert.match(step.to, /mode=exam/);
+  state.mocks = [{ id: 'open', problemId: 'short-links', company: 'Meta', level: 'Senior', length: 3, question: 'q', focus: -1, draft: '', revision: 1, turns: [], createdAt: '2026-11-27T11:00:00.000Z',
+    exam: { turnLimitSeconds: 600, turnStartedAt: '2026-11-27T11:00:00.000Z', draft: { pastes: 0, focusLosses: 0 } } }];
+  const resume = nextInterviewStep(state, now)!;
+  assert.equal(resume.to, '/premium/mock/open');
+  assert.equal(resume.label, 'YOUR EXAM IS STILL RUNNING');
 });

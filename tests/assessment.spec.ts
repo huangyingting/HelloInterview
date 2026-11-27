@@ -63,10 +63,15 @@ test('a mock interview probes the missing signal and reports quoted evidence aga
   }
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
 
+  const reportUrl = page.url();
+  await expect(page.getByRole('link', { name: 'New exercise, exam conditions' })).toHaveAttribute('href', /mode=exam/);
+  await expect(page.locator('.mock-transcript summary .badge')).toHaveCount(0);
+  await page.goto('/history');
+  await expect(page.locator('.history-row').first()).toContainText('Mock interview');
   await page.goto('/premium/mock');
   await expect(page.locator('.premium-archive').first()).toContainText(/the bar|No evidence/);
   await page.setViewportSize({ width: 320, height: 900 });
-  await page.goBack();
+  await page.goto(reportUrl);
   await expect(page.getByRole('region', { name: 'Evidence by dimension' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
   expect(failures).toEqual([]);
@@ -110,9 +115,10 @@ test('exam conditions keep a server countdown, block paste and report the record
 
 test('a target interview shows readiness from assessed mocks and one next best action', async ({ page }, testInfo) => {
   await signIn(page);
-  await page.getByRole('button', { name: 'Add target', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'When is your next interview?' })).toBeVisible();
   await page.getByLabel('Company', { exact: true }).fill('Meta');
-  await page.getByRole('button', { name: 'Save target', exact: false }).click();
+  await page.getByRole('button', { name: 'Set my target' }).click();
+  await expect(page.getByRole('region', { name: 'Your next step' })).toContainText('FOR YOUR META SENIOR INTERVIEW');
   const readiness = page.getByRole('region', { name: 'Meta readiness' });
   await expect(readiness).toContainText('SENIOR BAR');
   await expect(readiness.locator('li')).toHaveCount(3);
@@ -126,6 +132,7 @@ test('a target interview shows readiness from assessed mocks and one next best a
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Remove Meta target', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Meta readiness' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'When is your next interview?' })).toBeVisible();
 });
 
 test('a design mock keeps one whiteboard across turns and quotes it as evidence', async ({ page }) => {
@@ -137,6 +144,7 @@ test('a design mock keeps one whiteboard across turns and quotes it as evidence'
   await expect(board.locator('.diagram-node')).toHaveCount(0);
   await board.getByRole('button', { name: 'Add component' }).click();
   await expect(board.getByRole('button', { name: 'Move Cache component', exact: true })).toBeVisible();
+  await expect(page.getByText('1 of 3 turns')).toBeVisible();
   await page.getByLabel('Mock answer').fill('I would keep the mapping somewhere and return a redirect quickly for every visitor.');
   await page.getByRole('button', { name: 'Save interview draft' }).click();
   await page.reload();

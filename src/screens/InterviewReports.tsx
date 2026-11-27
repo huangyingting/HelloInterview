@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { companies, levels, quizTopics } from '../../shared/public-catalog';
 import {
   aiPolicies, interviewFormats, interviewRounds, minimumCalibration, minimumReporters, outcomeLabels, outcomes, roundLabels,
-  type InterviewReportsView,
+  roundTracks, type InterviewReportsView, type InterviewRound,
 } from '../../shared/network';
 import { readinessLabels } from '../../shared/readiness';
 import { ratingLabels } from '../../shared/assessment';
@@ -23,7 +23,7 @@ export function InterviewReportsPage() {
   const [company, setCompany] = useState('Meta'), [level, setLevel] = useState('Senior'), [round, setRound] = useState('system-design');
   const [month, setMonth] = useState(thisMonth()), [format, setFormat] = useState('virtual'), [aiPolicy, setAiPolicy] = useState('unknown');
   const [topics, setTopics] = useState<string[]>([]), [selfRating, setSelfRating] = useState('approaching'), [outcome, setOutcome] = useState('pending');
-  const [linkReadiness, setLinkReadiness] = useState(true);
+  const [linkReadiness, setLinkReadiness] = useState(true), [allTopics, setAllTopics] = useState(false);
   if (!data.user) return <AuthPrompt />;
   const current = view ?? resource.value;
   if (!current) return <ContentStatus {...resource} />;
@@ -47,7 +47,7 @@ export function InterviewReportsPage() {
           <label>How it went<Select aria-label="Report self rating" value={selfRating} onValueChange={setSelfRating} options={(['below', 'approaching', 'at', 'above'] as const).map(value => ({ value, label: ratingLabels[value] }))} /></label>
           <label>Outcome<Select aria-label="Report outcome" value={outcome} onValueChange={setOutcome} options={outcomes.map(value => ({ value, label: outcomeLabels[value] }))} /></label>
         </div>
-        <fieldset className="topic-picker"><legend>Topics it covered (up to 6)</legend>{quizTopics.filter(topic => topic.track !== 'salary-negotiation').map(topic => <label key={topic.id} className={`topic-chip ${topics.includes(topic.id) ? 'selected' : ''}`}><input type="checkbox" checked={topics.includes(topic.id)} onChange={() => toggle(topic.id)} />{topic.title}</label>)}</fieldset>
+        <fieldset className="topic-picker"><legend>Topics it covered (up to 6)</legend>{quizTopics.filter(topic => topic.track !== 'salary-negotiation' && (allTopics || topics.includes(topic.id) || !roundTracks[round as InterviewRound] || topic.track === (roundTracks[round as InterviewRound] === 'code-review' || roundTracks[round as InterviewRound] === 'ai-coding' ? 'ai-coding' : roundTracks[round as InterviewRound]))).map(topic => <label key={topic.id} className={`topic-chip ${topics.includes(topic.id) ? 'selected' : ''}`}><input type="checkbox" checked={topics.includes(topic.id)} onChange={() => toggle(topic.id)} />{topic.title}</label>)}<button type="button" className="text-button" onClick={() => setAllTopics(!allTopics)}>{allTopics ? 'Show topics for this round' : 'Show all topics'}</button></fieldset>
         <label className="checkbox-label"><input type="checkbox" checked={linkReadiness} onChange={event => setLinkReadiness(event.target.checked)} /> Attach my current readiness for this round, so the studio can learn in aggregate whether readiness predicts outcomes.</label>
         <button className="button" disabled={pending || !topics.length}>Save report <ArrowRight size={16} /></button>
       </form>

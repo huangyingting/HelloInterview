@@ -49,18 +49,16 @@ test('a genuine invited password account starts empty and persists only its own 
   page.on('response', response => { if (response.status() >= 500 && response.url().includes('/api/')) failures.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`); });
   await signIn(page);
   await expect(page.locator('.workspace-welcome')).toContainText('A fresh workspace.');
-  await expect(page.locator('.workspace-metrics strong')).toHaveText([/^0\s*\/ \d+$/, '0 sessions', '0 days', '0 questions ']);
+  await expect(page.locator('.workspace-metrics strong')).toHaveText([/^0\s*\/ \d+$/, /^0\s*completed/, '0 days', '0 questions ']);
   await expect(page.locator('.target-list')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('editorial-workspace.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Add target', exact: true }).click();
   await page.getByLabel('Company', { exact: true }).fill('Personal Target');
-  await page.getByLabel('Role', { exact: true }).fill('Platform Engineer');
-  await page.getByRole('button', { name: 'Save target', exact: false }).click();
+  await page.getByRole('button', { name: 'Set my target' }).click();
   await expect(page.locator('.target-list')).toContainText('Personal Target');
   await page.reload();
-  await expect(page.locator('.target-list')).toContainText('Platform Engineer');
+  await expect(page.locator('.target-list')).toContainText('Software Engineer');
   await page.getByRole('button', { name: 'Remove Personal Target target', exact: true }).click();
-  await expect(page.locator('.target-empty')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'When is your next interview?' })).toBeVisible();
   await page.goto('/learn/system-design/introduction');
   await page.getByRole('button', { name: 'Mark as read', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Completed', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -168,7 +166,6 @@ test('compact workspace retains hierarchy and uses custom target selection', asy
     gap: parseFloat(getComputedStyle(document.querySelector('.dashboard-grid')!).columnGap),
   }));
   expect(density).toEqual({ header: 64, inset: 24, panel: 18, gap: 18 });
-  await page.getByRole('button', { name: 'Add target', exact: true }).click();
   const level = page.getByRole('combobox', { name: 'Level', exact: true });
   await level.click();
   await page.getByRole('option', { name: 'Staff', exact: true }).click();

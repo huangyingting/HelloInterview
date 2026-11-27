@@ -30,7 +30,8 @@ export function nextMockQuestion(problem: Problem, session: Pick<MockSession, 't
   const prompt = problem.track === 'behavioral' ? behavioral[focus] : `Explain ${problem.keywords[focus][0]} in your approach to ${problem.title.toLowerCase()}.`;
   const depth = session.level === 'Staff' || session.level === 'Manager' ? 'Explain the wider impact, who you would involve, and how you would measure success.' : 'Give a concrete example and explain an alternative you rejected.';
   const probe = weakestProbe(problem, session);
-  if (probe) return { focus, question: `Let’s go deeper: ${prompt} ${probe}${session.level === 'Staff' || session.level === 'Manager' ? ` ${depth}` : ''}` };
+  // One question at a time: when a signal is missing, the follow-up is that probe alone.
+  if (probe) return { focus, question: `Let’s go deeper. ${probe}${session.level === 'Staff' || session.level === 'Manager' ? ` ${depth}` : ''}` };
   return { focus, question: `Let’s go deeper: ${prompt} ${session.turns.length % 2 ? 'What could go wrong, and how would you detect it?' : 'What evidence would change your approach?'} ${depth}` };
 }
 /** An interviewer returns to the signal they have not seen yet, once per dimension. */

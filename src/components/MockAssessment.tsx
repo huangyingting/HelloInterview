@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowRight, ArrowUp, Minus } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Minus, RotateCcw } from 'lucide-react';
 import { failingDimensions, ratingDelta, ratingLabels } from '../../shared/assessment';
 import { remediationFor, rubricById } from '../../shared/rubrics';
+import { problems } from '../../shared/public-catalog';
 import type { Assessment, BarRating, MockSession } from '../../shared/types';
 import { Link } from '../navigation';
 import { Badge } from './primitives';
@@ -67,4 +68,27 @@ export function AssessmentReport({ assessment, track, previous }: { assessment: 
       {previous && <p className="fine-print">Compared with your previous {rubric.title} session at this level.</p>}
     </section>
   </>;
+}
+
+/** The one obvious next move after a report: retry under exam conditions, and study the weakest dimension. */
+export function NextStepBar({ session, mocks, track }: { session: MockSession; mocks: MockSession[]; track: string }) {
+  const assessment = session.assessment;
+  const rubric = assessment ? rubricById(assessment.rubric) : undefined;
+  if (!assessment || !rubric) return null;
+  const weakest = failingDimensions(assessment)[0];
+  const dimension = weakest ? rubric.dimensions.find(d => d.id === weakest.id) : undefined;
+  const fix = dimension ? remediationFor(dimension, track) : undefined;
+  const recent = new Set(mocks.slice(0, 10).map(m => m.problemId));
+  const pool = problems.filter(p => p.track === track);
+  const nextProblem = pool.find(p => !recent.has(p.id)) ?? pool.find(p => p.id !== session.problemId) ?? pool[0];
+  const retry = `/premium/mock?problem=${encodeURIComponent(nextProblem.id)}&company=${encodeURIComponent(session.company)}&level=${encodeURIComponent(session.level)}&mode=exam`;
+  return <section className="panel next-step-bar" aria-labelledby="next-step">
+    <div><span className="eyebrow">YOUR NEXT STEP</span>
+      <h2 id="next-step">{dimension ? `Fix ${dimension.title.toLowerCase()}, then try again` : 'Keep it consistent'}</h2>
+      <p>{dimension ? dimension.probe : 'Every dimension met the bar. Readiness needs the same result across several interviews, so try a new exercise under exam conditions.'}</p></div>
+    <div className="next-step-actions">
+      {fix && <Link className="button secondary" to={`/learn/${fix.lesson}`}>Study the lesson <ArrowRight size={15} /></Link>}
+      <Link className="button" to={retry}><RotateCcw size={15} /> New exercise, exam conditions</Link>
+    </div>
+  </section>;
 }

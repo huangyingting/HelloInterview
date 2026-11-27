@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarDays, ChevronDown, ClipboardCheck, Code2, GraduationCap, Home, Layers3, LifeBuoy, LogOut, Menu, Moon, Network, Search, Settings2, Sparkles, Sun, Users, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, ChevronDown, ClipboardCheck, Code2, GraduationCap, Home, Layers3, LifeBuoy, LogOut, Menu, MessagesSquare, Moon, Network, Search, Settings2, ShieldCheck, Sparkles, Sun, Target, Users, X } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOutAuth } from './auth-client';
 import { Link, useLocation, useNavigate } from './navigation';
@@ -146,25 +146,29 @@ export function App() {
         <div className="sidebar-nav">
           <span className="nav-section-label">WORKSPACE</span>
           {navLink('/dashboard','Overview',Home)}
-          {navLink('/history','Practice archive',Layers3)}
+          {navLink('/premium/mock','Mock interviews',Target)}
+          {navLink('/history','History',Layers3)}
           {navLink('/premium/plans','Study plans',CalendarDays)}
+          <div className="nav-divider"/>
+          <span className="nav-section-label">PRACTICE WITH PEOPLE</span>
+          {navLink('/peer-mocks','Live peer mocks',Users)}
+          {navLink('/peer-reviews','Peer reviews',MessagesSquare)}
+          {navLink('/interview-reports','Interview reports',ClipboardCheck)}
           <div className="nav-divider"/>
           <span className="nav-section-label">THE WORK</span>
           <button className={`nav-group ${segments[0]==='learn'?'current':''}`} aria-expanded={learnOpen} onClick={()=>setLearnOpen(!learnOpen)}><BookOpen size={17}/><span>Learn</span><ChevronDown size={14} style={{transform:learnOpen?'rotate(180deg)':undefined}}/></button>
           {learnOpen&&<div className="nav-children">{navLink('/learn','All learning tracks')}{tracks.map(track=>navLink(`/learn/${track.id}`,track.title))}{navLink('/learn/courses','Structured courses')}</div>}
           <button className={`nav-group ${segments[0]==='practice'?'current':''}`} aria-expanded={practiceOpen} onClick={()=>setPracticeOpen(!practiceOpen)}><Code2 size={17}/><span>Practice</span><ChevronDown size={14} style={{transform:practiceOpen?'rotate(180deg)':undefined}}/></button>
-          {practiceOpen&&<div className="nav-children">{navLink('/practice','All practice')}{practiceTracks.map(track=>navLink(`/practice/${track}`,practiceLabels[track]))}{navLink('/premium/mock','Mock interviews')}{navLink('/premium/projects','Project workbench')}{navLink('/learn/behavioral/stories','Story bank')}</div>}
+          {practiceOpen&&<div className="nav-children">{navLink('/practice','All practice')}{practiceTracks.map(track=>navLink(`/practice/${track}`,practiceLabels[track]))}{navLink('/premium/projects','Project workbench')}{navLink('/learn/behavioral/stories','Story bank')}</div>}
           {navLink('/quiz','Test your knowledge',ClipboardCheck)}
           {navLink('/tutor',data.capabilities.ai?'AI tutor':'Study helper',GraduationCap)}
           <div className="nav-divider"/>
           <span className="nav-section-label">PERSPECTIVE</span>
           <button className={`nav-group ${segments[0]==='community'?'current':''}`} aria-expanded={communityOpen} onClick={()=>setCommunityOpen(!communityOpen)}><Users size={17}/><span>Community</span><ChevronDown size={14} style={{transform:communityOpen?'rotate(180deg)':undefined}}/></button>
           {communityOpen&&<div className="nav-children">{navLink('/community/questions','Interview questions')}{navLink('/community/stories','Preparation stories')}{navLink('/community/submissions/system-design','System design library')}{navLink('/community/submissions/low-level-design','Object design library')}{navLink('/community/discussion','Discussions')}</div>}
-          {navLink('/interview-reports','Interview reports',ClipboardCheck)}
-          {navLink('/peer-reviews','Peer reviews',Users)}
-          {navLink('/peer-mocks','Live peer mocks',Users)}
           {navLink('/guides','Company guides',Network)}
           {navLink('/blog','Studio journal',BookOpen)}
+          {navLink('/evaluation','How we check the examiner',ShieldCheck)}
           {data.capabilities.staff&&<><div className="nav-divider"/>{navLink('/staff','Staff operations',Settings2)}{data.capabilities.staff.roles.includes('administrator')&&navLink('/admin/invitations','Invitations',Users)}</>}
         </div>
         <div className="sidebar-bottom">{data.user?<><Link className="sidebar-profile" to="/account"><span className="avatar">{data.user.name[0]}</span><div><strong>{data.user.name}</strong><span>Personal workspace</span></div><Settings2 size={16}/></Link><div className="sidebar-bottom-links"><Link to="/support"><LifeBuoy size={15}/> Support</Link><button onClick={()=>act(async()=>{await signOutAuth();await refresh();navigate('/');})}><LogOut size={15}/> Sign out</button></div></>:<Link className="button" to="/login">Sign in to your Studio <ArrowRight size={15}/></Link>}</div>
