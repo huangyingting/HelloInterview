@@ -9,6 +9,7 @@ import { postgresConnection, type Database } from '../server/db/connection';
 import { migrateDatabase } from '../server/db/migrations';
 import { DurableJobs, LostJobClaim, TerminalJobFailure, migrateJobs, type OperationRequest } from '../server/jobs';
 import { createBoss } from '../server/jobs/queue';
+import { closePrismaConnection, prismaConnection } from '../server/db/prisma';
 import { encodePayload, queueNames, type ClaimData } from '../server/jobs/schema';
 import { HttpError } from '../server/http-error';
 
@@ -394,4 +395,32 @@ test('worker death after provider success recovers with the original idempotency
   assert.equal(providerEffects, 1);
   assert.equal(await count(f.db), 1);
   assert.deepEqual((await jobs.operation(operation.id)).receipt, { reference: operation.id });
+});
+
+test('worker-mode supervision runs through the Prisma adapter and reclaims expired active jobs', { timeout: 60000 }, async t => {
+  const f = await fixture(t);
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = f.url;
+  const prisma = prismaConnection();
+  const errors: string[] = [];
+  const boss = await createBoss(prisma, false, true);
+  boss.on('error', (error: unknown) => errors.push(error instanceof Error ? error.message.split('\n').at(-1)! : String(error)));
+  t.after(async () => {
+    await boss.stop({ graceful: false });
+    await closePrismaConnection();
+    if (previous === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous;
+  });
+  await boss.start();
+  const queue = queueNames['notification.deliver'];
+  const id = await boss.send(queue, { fixture: true });
+  assert.ok(id);
+  const [job] = await boss.fetch(queue);
+  assert.equal(job.id, id);
+  await f.db.prepare(`UPDATE ${f.schema}_jobs.job SET started_on=now()-interval '1 hour', heartbeat_on=now()-interval '1 hour' WHERE id=?::uuid`).run(id);
+  await boss.supervise(queue);
+  const reclaimed = await f.db.prepare(`SELECT state FROM ${f.schema}_jobs.job WHERE id=?::uuid`).get(id);
+  assert.ok(['retry', 'failed'].includes(String(reclaimed?.state)), `expired job state ${reclaimed?.state}`);
+  const instance = await f.db.prepare(`SELECT count(*)::integer AS count FROM ${f.schema}_jobs.instance`).get();
+  assert.equal(instance?.count, 1);
+  assert.deepEqual(errors, []);
 });

@@ -20,8 +20,8 @@ export function postgresParameters(sql: string): string {
   return sql.replace(/'(?:''|[^'])*'|"(?:\"\"|[^"])*"|\?/g, token => token === '?' ? `$${++index}` : token);
 }
 
-export function postgresConnection(connectionString: string): Database {
-  const pool = new Pool({ connectionString, max: 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 });
+export function postgresConnection(connectionString: string, max = 10): Database {
+  const pool = new Pool({ connectionString, max, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 });
   const context = new AsyncLocalStorage<PoolClient>();
   let closing: Promise<void> | undefined;
   pool.on('error', error => console.error('PostgreSQL idle connection failed:', error.name));
