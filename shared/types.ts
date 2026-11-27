@@ -429,7 +429,7 @@ export interface UserState {
   enrollments: string[];
   watched: string[];
   certificates: { id: string; courseId: string; issuedAt: string }[];
-  chat: { id: string; role: 'user' | 'assistant'; text: string; createdAt: string; source?: 'rubric' | 'ai' }[];
+  chat: { id: string; role: 'user' | 'assistant'; text: string; createdAt: string; source?: 'rubric' | 'ai'; projectId?: string; context?: string }[];
   mocks: MockSession[];
   customQuizzes: CustomQuiz[];
   studyPlans: StudyPlan[];

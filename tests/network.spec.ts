@@ -90,3 +90,30 @@ test('a peer reviews an anonymous interview with verbatim quotes, and the candid
   const agreement = await candidate.request.get('/api/evaluation/peer');
   expect((await agreement.json()).local.reviews).toBe(0);
 });
+
+test('the AI-assisted coding simulator records assistant requests as assessed evidence', async ({ page }) => {
+  await signIn(page, browserProAccount);
+  await page.goto('/premium/projects');
+  await page.getByLabel('Project title').fill('Simulator rehearsal');
+  await page.getByRole('button', { name: /Use starter files/ }).click();
+  await page.getByRole('button', { name: 'Create project workspace' }).click();
+  await expect(page).toHaveURL(/\/premium\/projects\/[0-9a-f-]+$/);
+  await page.getByRole('tab', { name: 'AI assistant' }).click();
+  const assistant = page.getByRole('region', { name: 'Work with the assistant' });
+  await expect(assistant).toContainText('No AI provider is configured');
+  await assistant.getByLabel('Assistant request').fill('First the plan: filter incomplete tasks, then sort titles. Given the current solve.js, do not mutate the input; expected output is a sorted array.');
+  await assistant.getByRole('button', { name: 'Ask the assistant' }).click();
+  await expect(assistant.locator('.assistant-log li')).toHaveCount(2);
+  await expect(assistant.locator('.assistant-log li').nth(1)).toContainText('Studio (not AI)');
+  await expect(assistant).toContainText('1 of 12 requests used');
+  await page.getByRole('tab', { name: 'Source editor' }).click();
+  await page.getByLabel('Project source contents').fill('function solve(input) { return input.filter(t => !t.completed).map(t => t.title).sort(); }\n');
+  await page.getByRole('tab', { name: 'Review and verification' }).click();
+  await page.getByLabel('Project explanation').fill('I changed solve to filter incomplete tasks and sort titles, because the assistant step plan required it.');
+  await page.getByLabel('Project verification notes').fill('I tested an empty list and checked the input was not mutated.');
+  await page.getByRole('button', { name: 'Review saved changes' }).click();
+  const evidence = page.getByRole('region', { name: 'Evidence by dimension' });
+  await expect(evidence.locator('article')).toHaveCount(4);
+  await expect(evidence).toContainText('Task decomposition');
+  await expect(evidence.locator('blockquote').filter({ hasText: 'First the plan' }).first()).toBeVisible();
+});

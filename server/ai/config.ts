@@ -171,7 +171,7 @@ export function loadManagedAiConfig(env: Readonly<Record<string, string | undefi
   }
   const inputPrice = boundedInteger(env, 'MANAGED_AI_INPUT_PRICE_MICROS_PER_MILLION_TOKENS', 1, 1_000_000_000);
   const outputPrice = boundedInteger(env, 'MANAGED_AI_OUTPUT_PRICE_MICROS_PER_MILLION_TOKENS', 1, 1_000_000_000);
-  const maxInputBytes = 32_768;
+  const maxInputBytes = 65_536;
   const maxInputTokensForCost = 65_536;
   const maxCompletionTokens = 4000;
   const costCeilingMicros = Math.ceil(

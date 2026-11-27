@@ -12,6 +12,7 @@ import { Entitlements } from '../server/entitlements';
 import { migrateJobs } from '../server/jobs';
 import { digest, encodePayload } from '../server/jobs/schema';
 import { openIdentityFixture } from './fixtures/identity';
+import { StateRepository } from '../server/db/state-repository';
 import type { InputRequest } from '../server/usage';
 
 const evidence = {
@@ -420,4 +421,53 @@ test('compiled managed AI processor uses Prisma and Azure transport without deve
   const saved = (await f.browser.bootstrap()).state.attempts.find(value => value.id === f.attempt.id);
   assert.equal(saved?.feedback?.score, 86);
   assert.equal((await f.worker.jobs.operation(intent.operationId)).receipt?.status, 'published');
+});
+
+test('the coding simulator assistant replies into the project log, and project review receives the whole conversation', async t => {
+  const inputs: { kind: string; data: Record<string, unknown> }[] = [];
+  const f = await fixture(t, {
+    async evaluate(input) {
+      const envelope = input as { source: { kind: string }; data: Record<string, unknown> };
+      inputs.push({ kind: envelope.source.kind, data: envelope.data });
+      const result = envelope.source.kind === 'tutor'
+        ? { kind: 'tutor' as const, output: { text: 'Sort by start, then merge while the next start is within the current end.' } }
+        : { kind: 'project' as const, output: { score: 70, strengths: ['Verified the assistant output.'], improvements: ['Name a remaining risk.'], summary: 'Synthetic review.',
+          assessment: { dimensions: [{ id: 'verification', rating: 'at' as const, evidence: ['I tested nested intervals and rejected the first suggestion'] }] } } };
+      return { result, resultHash: digest(encodePayload(result)), actualCostMicros: 10 };
+    },
+  });
+  const problem = 'merge-intervals';
+  assert.equal((await f.browser.request('/api/projects', { problemId: problem, title: 'Simulator fixture', files: [{ path: 'solve.js', content: 'function solve(input) { return input; }\n' }] })).status, 200);
+  const project = (await f.browser.bootstrap()).state.projects[0];
+  const local = await f.browser.request(`/api/projects/${project.id}/assistant`, { text: 'Without changing the input array, merge overlapping intervals; expected output is sorted.' });
+  assert.equal(local.status, 200);
+  const recorded = (await f.browser.bootstrap()).state.projects[0].assistant;
+  assert.deepEqual(recorded?.map(turn => [turn.role, turn.source]), [['candidate', undefined], ['assistant', 'rubric']]);
+  assert.equal((await f.browser.bootstrap()).state.chat.length, 0);
+
+  const messageId = randomUUID();
+  await new StateRepository(f.db).mutate(f.owner, state => {
+    state.chat.push({ id: messageId, role: 'user', text: 'Given solve.js, propose the merge loop only.', createdAt: new Date().toISOString(), projectId: project.id, context: 'Task: Merge overlapping intervals' });
+    state.projects[0].assistant = [...state.projects[0].assistant!, { id: messageId, role: 'candidate', text: 'Given solve.js, propose the merge loop only.', createdAt: new Date().toISOString() }];
+  });
+  const tutor = await f.worker.inputs.enqueue(f.worker.usage, f.worker.jobs, { ...f.request, key: randomUUID(), kind: 'tutor', sourceId: messageId, expectedRevision: 0 }, f.aiConfig.costCeilingMicros);
+  assert.deepEqual(await f.worker.processNext(), { state: 'completed', operationId: tutor.operationId });
+  assert.equal(inputs[0].data.task, 'Task: Merge overlapping intervals');
+  let state = (await f.browser.bootstrap()).state;
+  assert.equal(state.chat.filter(message => message.role === 'assistant').length, 0);
+  assert.equal(state.projects[0].assistant?.at(-1)?.source, 'ai');
+  assert.match(state.projects[0].assistant?.at(-1)?.text ?? '', /Sort by start/);
+
+  const saved = state.projects[0];
+  assert.equal((await f.browser.request(`/api/projects/${saved.id}/save`, { revision: saved.revision, files: [{ path: 'solve.js', content: 'function solve(input) { return [...input].sort((a, b) => a[0] - b[0]); }\n' }],
+    explanation: 'I tested nested intervals and rejected the first suggestion because it mutated the input array.', verification: 'Ran the example checks locally.' })).status, 200);
+  state = (await f.browser.bootstrap()).state;
+  const review = await f.worker.inputs.enqueue(f.worker.usage, f.worker.jobs, { ...f.request, key: randomUUID(), kind: 'project', sourceId: state.projects[0].id, expectedRevision: state.projects[0].revision }, f.aiConfig.costCeilingMicros);
+  assert.deepEqual(await f.worker.processNext(), { state: 'completed', operationId: review.operationId });
+  const log = inputs[1].data.assistantLog as { role: string; text: string }[];
+  assert.deepEqual(log.map(turn => turn.role), ['candidate', 'assistant', 'candidate', 'assistant']);
+  assert.equal((inputs[1].data.rubric as { id: string }).id, 'ai-collaboration-v1');
+  const assessment = (await f.browser.bootstrap()).state.projects[0].feedback?.assessment;
+  assert.equal(assessment?.rubric, 'ai-collaboration-v1');
+  assert.deepEqual(assessment?.dimensions.find(d => d.id === 'verification')?.evidence, ['I tested nested intervals and rejected the first suggestion']);
 });

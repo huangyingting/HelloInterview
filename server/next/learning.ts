@@ -19,7 +19,7 @@ import {
   startExamTurn,
   usesWhiteboard,
 } from '../../shared/premium';
-import type { Attempt, MockSession, ProjectFile, ProjectWorkspace, QuizQuestion, UserState } from '../../shared/types';
+import type { AssistantTurn, Attempt, MockSession, ProjectFile, ProjectWorkspace, QuizQuestion, UserState } from '../../shared/types';
 import type { ManagedAuthSession } from '../auth/adapter';
 import { assertCsrf } from '../auth/csrf';
 import { currentManagedAuthSession } from '../auth/session';
@@ -804,6 +804,51 @@ export async function saveProject(request: Request, id: string, input: unknown) 
       delete project.completedAt;
     }
   });
+}
+
+const assistantSchema = z.strictObject({ text: z.string().trim().min(5).max(1500) });
+const maximumAssistantRequests = 12;
+const localAssistantReply = 'No AI assistant is configured in this studio. Your request is still recorded and assessed: how you decompose the task, the context and constraints you give, and how you verify the result. Work this step yourself, then note how you checked it.';
+
+/** The task, current files and recent conversation as the in-session assistant sees them, bounded and captured at request time. */
+function assistantContext(project: ProjectWorkspace) {
+  const brief = project.brief, history = (project.assistant ?? []).slice(-6).map(turn => `${turn.role === 'candidate' ? 'Candidate' : 'Assistant'}: ${turn.text.slice(0, 500)}`);
+  let budget = 18000;
+  const files = project.files.filter(file => file.content !== null).map(file => {
+    const content = (file.content ?? '').slice(0, Math.max(0, budget));
+    budget -= content.length;
+    return `--- ${file.path}${content.length < (file.content ?? '').length ? ' (truncated)' : ''} ---\n${content}`;
+  });
+  return [`Task: ${brief?.title ?? project.title}`, brief?.description ?? '', brief ? `Acceptance: ${brief.requirements.join('; ')}` : '',
+    `Current files:\n${files.join('\n')}`, history.length ? `Conversation so far:\n${history.join('\n')}` : ''].filter(Boolean).join('\n\n').slice(0, 24000);
+}
+
+/** Records a candidate's request to the in-session assistant; with managed AI the reply is published asynchronously. */
+export async function askProjectAssistant(request: Request, id: string, input: unknown, managed: boolean) {
+  const projectId = checked(identifier, id, 'Invalid project.');
+  const value = checked(assistantSchema, input, 'Ask the assistant with 5 to 1,500 characters.');
+  let messageId = '';
+  const state = await mutateState(request, 'project.create', state => {
+    const project = state.projects.find(candidate => candidate.id === projectId);
+    if (!project) throw new HttpError(404, 'Project not found.');
+    const log = project.assistant ?? [];
+    if (log.filter(turn => turn.role === 'candidate').length >= maximumAssistantRequests) {
+      throw new HttpError(400, `This exercise allows ${maximumAssistantRequests} assistant requests. Finish with what you have.`);
+    }
+    const now = new Date().toISOString();
+    messageId = randomUUID();
+    const turns: AssistantTurn[] = [{ id: messageId, role: 'candidate', text: value.text, createdAt: now }];
+    if (managed) {
+      state.chat.push({ id: messageId, role: 'user', text: value.text, createdAt: now, projectId: project.id, context: assistantContext(project) });
+      state.chat = state.chat.slice(-100);
+    } else {
+      turns.push({ id: randomUUID(), role: 'assistant', text: localAssistantReply, createdAt: now, source: 'rubric' });
+    }
+    project.assistant = [...log, ...turns].slice(-40);
+    delete project.feedback;
+    delete project.completedAt;
+  });
+  return { state, messageId };
 }
 
 export async function reviewProject(request: Request, id: string, input: unknown) {

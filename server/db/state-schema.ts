@@ -47,7 +47,8 @@ export const userStateSchema: z.ZodType<UserState> = z.strictObject({
     total: z.number().int().positive(), completedAt: text, contentVersion: id.optional(), questionIds: z.array(id).optional(),
   })).max(500),
   certificates: z.array(z.strictObject({ id, courseId: id, issuedAt: text })),
-  chat: z.array(z.strictObject({ id, role: z.enum(['user', 'assistant']), text, createdAt: text, source: z.enum(['rubric', 'ai']).optional() })).max(100),
+  chat: z.array(z.strictObject({ id, role: z.enum(['user', 'assistant']), text, createdAt: text, source: z.enum(['rubric', 'ai']).optional(),
+    projectId: id.optional(), context: text.max(24000).optional() })).max(100),
   mocks: z.array(z.strictObject({
     id, problemId: id, company: text, level, length: z.number().int().positive(),
     question: text, focus: z.number().int(), draft: text, revision: z.number().int().nonnegative(),

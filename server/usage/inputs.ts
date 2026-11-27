@@ -85,7 +85,7 @@ export class SandboxInputs {
       if (message.role !== 'user' || message.text.trim().length < 5 || message.text.length > 4000) {
         throw new HttpError(400, 'Choose a saved user question, not an assistant message or unsaved lesson context.');
       }
-      data = { question: message.text };
+      data = { question: message.text, ...(message.projectId && message.context ? { task: message.context } : {}) };
     } else if (request.kind === 'project') {
       const project = state.projects[0];
       if (!project.brief || !project.briefVersion || project.brief.track !== 'ai-coding' || digest(encodePayload(project.brief)) !== project.briefVersion) {
@@ -100,7 +100,8 @@ export class SandboxInputs {
       contentVersion = project.briefVersion;
       data = { exercise: project.brief, explanation: project.explanation, patch,
         verification: project.verification, verificationKind: 'user-reported-not-server-executed', level: 'Senior',
-        rubric: rubricBrief(aiCollaborationRubric, 'Senior') };
+        rubric: rubricBrief(aiCollaborationRubric, 'Senior'),
+        ...(project.assistant?.length ? { assistantLog: project.assistant.map(turn => ({ role: turn.role, text: turn.role === 'assistant' ? turn.text.slice(0, 800) : turn.text })) } : {}) };
     } else {
       const problemId = request.kind === 'feedback' ? state.attempts[0].problemId : state.mocks[0].problemId;
       const problem = problems.find(problem => problem.id === problemId);
@@ -292,20 +293,29 @@ export class SandboxInputs {
         } else {
           const question = state.chat.find(value => value.id === saved.row.source_id && value.role === 'user');
           if (!question) throw new HttpError(409, 'The saved tutor question changed before managed AI publication.');
-          const existing = state.chat.find(value => value.id === operationId);
-          if (existing) {
-            if (existing.role !== 'assistant' || existing.source !== 'ai' || existing.text !== result.output.text) {
-              throw new HttpError(409, 'The managed AI tutor publication conflicts with its first result.');
-            }
+          const project = question.projectId ? state.projects.find(value => value.id === question.projectId) : undefined;
+          if (question.projectId && !project) throw new HttpError(409, 'The project for this assistant request no longer exists.');
+          if (project) {
+            const log = project.assistant ?? [];
+            const existing = log.find(value => value.id === operationId);
+            if (existing && existing.text !== result.output.text) throw new HttpError(409, 'The managed AI assistant publication conflicts with its first result.');
+            if (!existing) project.assistant = [...log, { id: operationId, role: 'assistant' as const, text: result.output.text, createdAt: new Date().toISOString(), source: 'ai' as const }].slice(-40);
           } else {
-            state.chat.push({
-              id: operationId,
-              role: 'assistant',
-              text: result.output.text,
-              createdAt: new Date().toISOString(),
-              source: 'ai',
-            });
-            state.chat = state.chat.slice(-100);
+            const existing = state.chat.find(value => value.id === operationId);
+            if (existing) {
+              if (existing.role !== 'assistant' || existing.source !== 'ai' || existing.text !== result.output.text) {
+                throw new HttpError(409, 'The managed AI tutor publication conflicts with its first result.');
+              }
+            } else {
+              state.chat.push({
+                id: operationId,
+                role: 'assistant',
+                text: result.output.text,
+                createdAt: new Date().toISOString(),
+                source: 'ai',
+              });
+              state.chat = state.chat.slice(-100);
+            }
           }
         }
         const today = new Date().toISOString().slice(0, 10);

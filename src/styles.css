@@ -1945,3 +1945,8 @@ button:hover,a:hover { color: var(--accent); }
 .peer-result ul,.peer-comparison ul { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; }
 .peer-comparison li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .peer-comment { font-style: italic; margin: 8px 0; }
+.project-assistant { display: grid; gap: 12px; }
+.project-assistant form { display: grid; gap: 10px; }
+.assistant-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.assistant-log li { padding: 10px 14px; border-radius: var(--radius); background: var(--surface-soft); }
+.assistant-log li.candidate { border-left: 3px solid var(--accent); }

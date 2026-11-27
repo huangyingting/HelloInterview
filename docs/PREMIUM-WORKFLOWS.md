@@ -212,6 +212,24 @@ reviewed snapshot invalidates its previous feedback. Revision/access checks
 also protect asynchronous reviews. Export the current snapshot or a patch to
 continue in your own editor. The archive holds 20 workspaces.
 
+### AI-assisted coding simulator
+
+The workbench's **AI assistant** tab rehearses AI-enabled coding rounds. Each
+request (5 to 1,500 characters, at most 12 per project) is recorded in the
+project's assistant log. With managed AI, the request becomes a tutor-kind
+input. It carries a bounded context captured at request time: the task, its
+acceptance criteria, the current files (at most 18,000 characters, with
+truncation marked) and the last six turns. The reply is published into the
+project log, not the tutor chat (`managed-ai-tutor-v2` assistant mode, which
+never introduces deliberate mistakes). Without managed AI, requests are
+recorded with a labeled non-AI reply. Assistant turns do not bump the project
+revision, so unsaved editor work is never reset. A new request clears an
+earlier review so that the review always covers the whole conversation.
+Reviews use the `ai-collaboration-v1` rubric: task decomposition, specific
+requests, verifying assistant output, and ownership of the change. The
+candidate's requests count as evidence, and the managed AI review receives the
+whole log, with assistant replies truncated to 800 characters.
+
 **This is not a live BYOE/IDE bridge.** No repository is cloned, no terminal is
 exposed, and no remote upload is performed.
 
