@@ -44,6 +44,7 @@ The migration role owns schema changes but is never supplied to the app or worke
 | `interview-studio-preflight.service` | One-shot Auth.js, policy, database and queue validation | Manual before service enablement |
 | `interview-studio.service` | HTTPS-ingress upstream on `127.0.0.1:10006` | Disabled until launch approval |
 | `interview-studio-privacy-worker.service` | Export/deletion lifecycle | Disabled until launch approval |
+| `interview-studio-ai-worker.service` | Managed AI evaluation queue ([66](66-managed-ai-native-worker.md), approvals in [70](70-owner-approvals.md)) | Disabled until the operated identity and prices are configured |
 
 The installer disables and removes any previously installed legacy identity
 lifecycle unit before reloading systemd.

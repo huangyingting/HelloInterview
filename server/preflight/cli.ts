@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { ManagedAiConfigurationError } from '../ai/config';
 import { AuthConfigurationError, configuredSocialProviders } from '../auth/config';
-import { communityParticipationEnabled } from '../next/capabilities';
+import { communityParticipationEnabled, peerPracticeEnabled } from '../next/capabilities';
 import { loadAccountMailSender } from '../account-admission/mail-config';
 import { prismaConnection } from '../db/prisma';
 import { assertDatabaseVersion } from '../db/migrations';
@@ -53,6 +53,7 @@ export async function runServicePreflight(config: ServicePreflightConfig = loadS
         ai: Boolean(config.ai),
         billing: config.billing ? 'sandbox' : false,
         community: communityParticipationEnabled() ? 'managed' : 'read-only',
+        peerPractice: peerPracticeEnabled(),
         accountEmail: Boolean(loadAccountMailSender()),
       },
     };

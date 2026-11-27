@@ -139,7 +139,7 @@ test('Next standalone release is hardened and preserves Auth.js-owned state thro
     contactProtocol: 'https:',
     noDurability: true,
   });
-  assert.deepEqual(preflightResult.features, { ai: false, billing: false, community: 'read-only', accountEmail: false });
+  assert.deepEqual(preflightResult.features, { ai: false, billing: false, community: 'read-only', peerPractice: false, accountEmail: false });
   assert.equal(preflightResult.mode, 'service');
   assert.equal(preflightResult.listener.loopback, false);
   assert.equal(preflightResult.trustedProxyCount, 1);

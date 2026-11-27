@@ -100,6 +100,13 @@ test('Azure VM runtime consumes only the verified release and remains secret-gat
   assert.match(installer, /interview-studio-account-mail-worker\.service/);
   assert.match(installer, /systemctl disable interview-studio\.service/);
   assert.doesNotMatch(installer, /systemctl (?:enable|start|restart)/);
+  assert.match(installer, /interview-studio-ai-worker\.service/);
+  const aiWorker = await readFile('deploy/azure-vm/interview-studio-ai-worker.service', 'utf8');
+  assert.match(aiWorker, /node dist-server\/ai\/cli\.js worker/);
+  assert.match(aiWorker, /^EnvironmentFile=\/etc\/interview-studio\/release\.env$/m);
+  assert.match(aiWorker, /--env-file \/etc\/interview-studio\/runtime\.env --env-file \/etc\/interview-studio\/service\.env/);
+  assert.match(aiWorker, /--read-only.*--cap-drop ALL.*--security-opt no-new-privileges/);
+  assert.match(aiWorker, /docker image inspect --format=\{\{\.Id\}\}/);
   const mailWorker = await readFile('deploy/azure-vm/interview-studio-account-mail-worker.service', 'utf8');
   assert.match(mailWorker, /node dist-server\/account-admission\/cli\.js worker/);
   assert.match(mailWorker, /--read-only.*--cap-drop ALL.*--security-opt no-new-privileges/);
