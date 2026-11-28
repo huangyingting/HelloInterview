@@ -18,7 +18,7 @@ record.
 | Prompt and input policy | `sandbox-ai-input-v2`: examiner, project and tutor v2 prompts; server-side quote verification; 64 KiB input bound; 4,000 output tokens |
 | Consent wording | "Your saved answer, the exercise and its rubric are sent to Azure OpenAI (gpt-6.1-sol, Global Standard) to grade it. Content flagged by Microsoft's abuse monitoring may be reviewed by automated systems and authorized Microsoft staff. The studio keeps this request with your saved work and deletes it when you delete the work or your account." Each request still needs explicit acknowledgment |
 | Operation weights | tutor 1, feedback 2, mock 2, project 3 units |
-| Allowance and ceilings | 100 units per member per original-calendar month; global cost ceilings of US$2 per UTC day and US$20 per month; concurrency 2 globally and 1 per member; 5-minute maximum queue age |
+| Allowance and ceilings | 100 units per member per original-calendar month; global cost ceilings of US$2 per UTC day and US$20 per month; concurrency 2 globally and 1 per member; 5-minute maximum queue age. These ceilings bound **this application's** requests only. `icsuaaije` is shared with ReadWise, so its total spend (about US$6,100 in November 2026, mostly ReadWise text-to-speech and tokens) is outside these ceilings and is the owner's to budget. |
 | Quality evidence | `/evaluation`: AI examiner at 92% within-one-step agreement and weighted kappa 0.68 on the seed set, plus a live end-to-end interview on 2026-11-27 |
 
 **Completed on 2026-11-27 at the owner's request:**
@@ -89,6 +89,10 @@ member receives an explicit `promotion` grant of `pro-v1`, with source
 The grant is audited like any other source and appears in owner exports. AI
 spend stays bounded by the usage policy above. Extending or ending the beta is
 a new owner decision.
+
+The owner confirmed this free private-beta Pro access on 2026-11-28. To stop
+new grants, set `PRIVATE_BETA_PRO_ACCESS=false`; grants already issued remain
+until they are revoked through the entitlement service.
 
 ## Deployment changes made with this record
 

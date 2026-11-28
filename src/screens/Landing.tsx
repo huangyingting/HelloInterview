@@ -13,7 +13,7 @@ export function Landing() {
       <div className="hero-copy">
         <span className="eyebrow"><span className="status-dot"/> YOUR EXAM ROOM, EXAMINER AND RECORD</span>
         <h1>Think clearly.<br/>Interview <em>better.</em></h1>
-        <p>A general AI can tutor you. Here you rehearse under real interview conditions, an examiner that never flatters you quotes exactly what would fail you at your level, and your record shows when you are reliably ready.</p>
+        <p>A general AI can tutor you. Here you rehearse under real interview conditions, an examiner credits only what you actually said and quotes it against your level's bar, and your record shows how consistently you meet it.</p>
         <div className="hero-actions">
           <Link className="button" to="/login">Open your workspace <ArrowRight size={18}/></Link>
           <Link className="button secondary" to="/learn">Explore the library <MoveUpRight size={17}/></Link>
