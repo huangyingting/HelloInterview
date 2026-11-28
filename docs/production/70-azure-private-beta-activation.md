@@ -232,3 +232,37 @@ cutovers restart it explicitly.
 
 Rollback to `a3fbde3` is image-only (same schema): restore `release.env` and
 `service.env` from the snapshot, then restart the three units.
+
+## Release 552d33a (2026-11-28)
+
+Promoted `552d33a044be0afed97776341f8ea084d896c534`: the landing page no longer
+claims an examiner that "never flatters you"; it describes the mechanism. The
+approvals record now includes the owner's confirmation of beta Pro access and
+the scope of the AI ceilings.
+
+| Evidence | Value |
+| --- | --- |
+| Successful Application CI run | `46113742553` |
+| CI artifact | `15251490469`, SHA-256 `32cbb7e61bb4fea87ae6d0187bb0a40db27a736b8f81cad15ef825541dfe2e6f` (verified locally and on the guest; the transfer release was deleted) |
+| Application migrations | 44 (unchanged) |
+| Rollback snapshot | `/var/backups/interview-studio/pre-552d33a` |
+
+All three containers are healthy on `552d33a`, and the live landing page shows
+the corrected wording.
+
+**Signed-in production check:** a session using the bootstrap administrator
+credentials was opened and read on the guest (nothing printed or copied). It
+showed:
+- `access: pro`, with `mock.create`, `project.create` and `plan.create`
+  allowed;
+- AI, peer practice and managed community enabled;
+- the peer and report APIs returning 200.
+
+The session was then signed out and confirmed cleared, and no data was
+written.
+
+**Credential exposure:** while checking the credentials file layout, a
+redaction filter failed and the bootstrap password appeared in the operator
+session's tool output. It was not committed or logged by the application.
+The owner should change the password in Account and then delete
+`/etc/interview-studio/bootstrap-admin.credentials` (step 4 above).
